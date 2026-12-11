@@ -2,58 +2,62 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#071a16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MJC">
     <title>MJC — Prières et rappels</title>
-    <link rel="icon" href="mjc-logo-new.png" type="image/png">
+    <link rel="icon" href="pwa-icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="pwa-icon-180.png">
+    <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="styles.css">
     <script src="app-config.js"></script>
 </head>
 <body>
     <div id="app-shell" class="app-shell">
         <aside class="sidebar">
-            <a class="brand" href="#accueil" data-view-link="accueil">
-                <img src="mjc-logo-new.png" alt="">
-            </a>
-
-            <nav aria-label="Navigation principale">
-                <button class="nav-item active" type="button" data-view-link="accueil">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9.5 20v-6h5v6"/></svg></span>Accueil
+            <nav id="primary-navigation" aria-label="Navigation principale">
+                <button class="nav-item active" type="button" aria-label="Accueil" aria-current="page" data-view-link="accueil">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9.5 20v-6h5v6"/></svg></span>
+                    <span class="nav-label">Accueil</span>
                 </button>
-                <button class="nav-item" type="button" data-view-link="alarmes">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M9 2h6"/></svg></span>Alertes prière
+                <button class="nav-item" type="button" aria-label="Alertes prière" data-view-link="alarmes">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M9 2h6"/></svg></span>
+                    <span class="nav-label">Alertes</span>
                     <b id="alarm-nav-count">0</b>
                 </button>
-                <button class="nav-item" type="button" data-view-link="versets">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H11v18H7.5A3.5 3.5 0 0 0 4 23Zm16-3A3.5 3.5 0 0 0 16.5 2H13v18h3.5A3.5 3.5 0 0 1 20 23Z"/></svg></span>Bible
+                <button class="nav-item" type="button" aria-label="Bible" data-view-link="versets">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H11v18H7.5A3.5 3.5 0 0 0 4 23Zm16-3A3.5 3.5 0 0 0 16.5 2H13v18h3.5A3.5 3.5 0 0 1 20 23Z"/></svg></span>
+                    <span class="nav-label">Bible</span>
                 </button>
-                <button class="nav-item" type="button" data-view-link="quiz">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.2 2.4c-.7.3-.7.9-.7 1.6M12 17h.01"/></svg></span>Quiz biblique
+                <button class="nav-item" type="button" aria-label="Quiz biblique" data-view-link="quiz">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.2 2.4c-.7.3-.7.9-.7 1.6M12 17h.01"/></svg></span>
+                    <span class="nav-label">Quiz</span>
                     <b id="quiz-nav-score">0</b>
                 </button>
-                <button class="nav-item" type="button" data-view-link="prieres">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-8-4.7-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6.3-8 11-8 11Z"/></svg></span>Mes prières
-                </button>
-                <button class="nav-item" type="button" data-view-link="favoris">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg></span>Favoris
-                </button>
-                <button class="nav-item" type="button" data-view-link="profile">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>Mon profil
-                </button>
-                <button class="nav-item" id="share-app-nav" type="button">
-                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg></span>Partager
+                <button class="nav-item" id="nav-more-button" type="button" aria-label="Plus" aria-haspopup="true" aria-expanded="false" aria-controls="nav-more-menu">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span>
+                    <span class="nav-label">Plus</span>
                 </button>
             </nav>
 
-            <button id="leader-access-button" class="leader-access-button" type="button">
-                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V7Zm-3 9 2 2 4-5"/></svg></span>
-                <span>Leader</span>
-            </button>
-
-            <div class="sidebar-note">
-                <span aria-hidden="true">“</span>
-                <p>Priez sans cesse.</p>
-                <small>1 Thessaloniciens 5:17</small>
+            <div id="nav-more-menu" class="nav-more-menu" role="menu" aria-label="Autres sections" hidden>
+                <button class="nav-more-option" type="button" role="menuitem" data-view-link="prieres">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-8-4.7-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6.3-8 11-8 11Z"/></svg></span>Mes prières
+                </button>
+                <button class="nav-more-option" type="button" role="menuitem" data-view-link="favoris">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg></span>Favoris
+                </button>
+                <button class="nav-more-option" type="button" role="menuitem" data-view-link="profile">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>Mon profil
+                </button>
+                <button class="nav-more-option" id="share-app-nav" type="button" role="menuitem">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg></span>Partager
+                </button>
+                <button id="leader-access-button" class="nav-more-option leader-access-button" type="button" role="menuitem">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V7Zm-3 9 2 2 4-5"/></svg></span>Leader
+                </button>
             </div>
         </aside>
 
@@ -64,6 +68,7 @@
                     <h1 id="page-title">Bonjour</h1>
                 </div>
                 <div class="topbar-actions">
+                    <button id="install-app-button" class="button button-secondary-dark" type="button" hidden>Installer</button>
                     <button id="quick-alarm" class="button button-primary" type="button">＋ Nouvelle alerte</button>
                     <button id="profile-shortcut" class="profile-shortcut" type="button" aria-label="Ouvrir mon profil">
                         <img id="profile-shortcut-avatar" src="" alt="" hidden>
@@ -163,7 +168,7 @@
             <section class="view" id="view-quiz">
                 <div class="section-heading">
                     <div><p class="eyebrow">Défi biblique quotidien</p><h2>Teste ta connaissance de la Bible</h2></div>
-                    <p>5 questions, un chronomètre et des points bonus. La difficulté augmente à chaque étape.</p>
+                    <p>10 questions, un chronomètre adapté à chaque niveau et des points bonus.</p>
                 </div>
 
                 <div class="quiz-layout">
@@ -186,13 +191,13 @@
                             <div class="quiz-trophy" aria-hidden="true">✦</div>
                             <p class="eyebrow">Aujourd’hui</p>
                             <h3>Prêt pour le défi ?</h3>
-                            <p>Réponds vite pour gagner davantage de points. Une mauvaise réponse n’arrête pas la partie.</p>
+                            <p>Réponds vite pour gagner davantage de points. Le résultat est enregistré jusqu’à demain.</p>
                             <button id="start-quiz" class="button button-primary" type="button">Commencer le quiz</button>
                         </div>
 
                         <div id="quiz-game" hidden>
                             <div class="quiz-meta">
-                                <span id="quiz-progress">Question 1 / 5</span>
+                                <span id="quiz-progress">Question 1 / 10</span>
                                 <span id="quiz-difficulty" class="difficulty-badge">Facile</span>
                                 <strong id="quiz-timer">20 s</strong>
                             </div>
@@ -208,7 +213,6 @@
                             <h3 id="quiz-result-title">Bravo !</h3>
                             <strong id="quiz-result-score">0 points</strong>
                             <p id="quiz-result-message"></p>
-                            <button id="restart-quiz" class="button button-primary" type="button">Revoir le résultat</button>
                         </div>
                     </section>
                 </div>
@@ -282,8 +286,10 @@
                         <p id="profile-username-label">@utilisateur</p>
                         <small id="profile-created-label"></small>
                     </div>
-                    <button id="profile-edit-button" class="button button-primary" type="button">Modifier</button>
-                    <button id="profile-avatar-icons-button" class="button button-secondary-dark" type="button">Choisir une icône</button>
+                    <div class="profile-header-actions">
+                        <button id="profile-edit-button" class="button button-primary" type="button">Modifier</button>
+                        <button id="profile-avatar-icons-button" class="button button-secondary-dark" type="button">Choisir une icône</button>
+                    </div>
                 </div>
 
                 <div id="avatar-editor" class="panel avatar-editor" hidden>
@@ -311,7 +317,7 @@
                         <button type="button" data-avatar-icon="book" aria-label="Bible"><svg viewBox="0 0 64 64"><path d="M8 12h20a8 8 0 0 1 8 8v34a8 8 0 0 0-8-8H8Zm48 0H36a8 8 0 0 0-8 8v34a8 8 0 0 1 8-8h20Z"/></svg></button>
                         <button type="button" data-avatar-icon="heart" aria-label="Cœur"><svg viewBox="0 0 64 64"><path d="M32 56 10 34C-1 23 7 8 20 8c6 0 10 3 12 8 2-5 6-8 12-8 13 0 21 15 10 26Z"/></svg></button>
                         <button type="button" data-avatar-icon="sun" aria-label="Soleil"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="12"/><path d="M32 4v10M32 50v10M4 32h10M50 32h10M12 12l7 7M45 45l7 7M52 12l-7 7M19 45l-7 7"/></svg></button>
-                        <button type="button" data-avatar-icon="leaf" aria-label="Feuille"><svg viewBox="0 0 64 64"><path d="C56 8 18 10 10 34c-4 13 7 24 20 20 22-7 26-46 26-46ZM16 52c8-14 18-23 34-34"/></svg></button>
+                        <button type="button" data-avatar-icon="leaf" aria-label="Feuille"><svg viewBox="0 0 64 64"><path d="M56 8C34 8 16 17 10 34 6 47 17 58 30 54 52 47 56 8 56 8ZM16 52c8-14 18-23 34-34"/></svg></button>
                     </div>
                 </section>
 
@@ -322,7 +328,7 @@
                         </div>
                         <div class="profile-fields">
                             <label>Nom complet<input name="name" maxlength="60" required disabled></label>
-                            <label>Nom d’utilisateur<input name="username" maxlength="30" pattern="[A-Za-z0-9._-]+" required disabled></label>
+                            <label>Nom d’utilisateur<input name="username" maxlength="30" pattern="[A-Za-z0-9._\-]+" required disabled></label>
                             <label class="full-width">Biographie<textarea name="bio" maxlength="240" rows="3" disabled></textarea><small><span id="bio-count">0</span>/240</small></label>
                             <label>E-mail<input name="email" type="email" maxlength="120" required disabled></label>
                             <label>Téléphone<input name="phone" type="tel" maxlength="25" disabled></label>
@@ -485,22 +491,15 @@
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="leader-login-dialog" class="modal" hidden>
-        <form id="leader-login-form" class="modal-card leader-login-card">
+        <div class="modal-card leader-login-card" role="dialog" aria-modal="true" aria-labelledby="leader-login-title">
             <div class="leader-modal-icon" aria-hidden="true">◆</div>
             <p class="eyebrow">Accès réservé</p>
-            <h2>Connexion Leader</h2>
-            <p>Utilise les identifiants Leader pour ouvrir le tableau de bord.</p>
-            <label for="leader-username">Nom d’utilisateur</label>
-            <input id="leader-username" type="text" maxlength="30" autocomplete="username" value="MJC" required>
-            <label for="leader-password">Mot de passe</label>
-            <div class="password-field">
-                <input id="leader-password" type="password" minlength="6" maxlength="100" autocomplete="current-password" required>
-                <button id="leader-password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button>
-            </div>
-            <button class="button button-primary" type="submit">Accéder au tableau de bord</button>
+            <h2 id="leader-login-title">Connexion Leader</h2>
+            <p>Choisis un compte Google autorisé pour ouvrir le tableau de bord.</p>
+            <button id="leader-google-login-button" class="button button-primary" type="button">Continuer avec Google</button>
             <button id="leader-login-cancel" class="button button-secondary-dark" type="button">Annuler</button>
             <p id="leader-login-status" class="form-status" role="status"></p>
-        </form>
+        </div>
     </div>
     <div id="delete-account-dialog" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-title">
@@ -514,6 +513,14 @@
             </div>
         </div>
     </div>
+    <script src="firebase-client.js"></script>
     <script src="app.js"></script>
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js").catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

@@ -1,7 +1,6 @@
 const { app, BrowserWindow, Notification, Tray, clipboard, ipcMain, Menu, nativeImage, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const { verifyLeaderCredentials } = require("./leader-auth");
 
 let mainWindow;
 let tray;
@@ -15,10 +14,6 @@ const WHATSAPP_PUBLISH_MINUTE = 0;
 
 function getProfileAccountPath() {
     return path.join(app.getPath("userData"), "profile-account.json");
-}
-
-function getLeaderSessionPath() {
-    return path.join(app.getPath("userData"), "leader-session.json");
 }
 
 function readJsonFile(filePath, fallback) {
@@ -219,24 +214,6 @@ app.whenReady().then(() => {
     ipcMain.handle("profile:delete-account", () => {
         try {
             fs.unlinkSync(getProfileAccountPath());
-        } catch (error) {
-            if (error.code !== "ENOENT") throw error;
-        }
-        return true;
-    });
-    ipcMain.handle("leader:login", (_event, username, password) => {
-        if (!verifyLeaderCredentials(username, password)) return false;
-        fs.writeFileSync(getLeaderSessionPath(), JSON.stringify({
-            role: "leader",
-            username: "MJC",
-            createdAt: new Date().toISOString()
-        }), { mode: 0o600 });
-        return true;
-    });
-    ipcMain.handle("leader:get-session", () => readJsonFile(getLeaderSessionPath(), null));
-    ipcMain.handle("leader:logout", () => {
-        try {
-            fs.unlinkSync(getLeaderSessionPath());
         } catch (error) {
             if (error.code !== "ENOENT") throw error;
         }

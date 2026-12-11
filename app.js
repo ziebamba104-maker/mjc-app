@@ -9,6 +9,51 @@ const STORAGE_KEYS = {
     globalAlerts: "mjc-global-alerts"
 };
 
+if (!window.mjcDesktop) {
+    const MOBILE_PROFILE_KEY = "mjc-mobile-profile";
+    window.mjcDesktop = {
+        copyText: async (text) => navigator.clipboard.writeText(String(text)),
+        getProfileAccount: async () => {
+            try {
+                return JSON.parse(localStorage.getItem(MOBILE_PROFILE_KEY));
+            } catch {
+                return null;
+            }
+        },
+        saveProfileAccount: async (account) => {
+            localStorage.setItem(MOBILE_PROFILE_KEY, JSON.stringify(account));
+            return true;
+        },
+        updateProfileAccount: async (account) => {
+            localStorage.setItem(MOBILE_PROFILE_KEY, JSON.stringify(account));
+            return true;
+        },
+        deleteProfileAccount: async () => {
+            localStorage.removeItem(MOBILE_PROFILE_KEY);
+            return true;
+        },
+        syncAlarms: () => {},
+        syncWeeklyReport: () => {},
+        openWhatsAppGroup: async () => {
+            window.location.assign("https://chat.whatsapp.com/LVWiGtC6jXFJNIGUs4fxtk");
+            return true;
+        }
+    };
+}
+
+function createIconAvatar(iconName) {
+    const icons = {
+        cross: '<path d="M28 8h8v16h16v8H36v24h-8V32H12v-8h16Z"/>',
+        dove: '<path d="M10 32c13-1 19-8 23-18 2 10 7 14 16 16-7 1-11 5-13 11-5-5-11-8-26-9Z"/><circle cx="34" cy="27" r="2"/>',
+        book: '<path d="M8 12h20a8 8 0 0 1 8 8v34a8 8 0 0 0-8-8H8Zm48 0H36a8 8 0 0 0-8 8v34a8 8 0 0 1 8-8h20Z"/>',
+        heart: '<path d="M32 56 10 34C-1 23 7 8 20 8c6 0 10 3 12 8 2-5 6-8 12-8 13 0 21 15 10 26Z"/>',
+        sun: '<circle cx="32" cy="32" r="12"/><path d="M32 4v10M32 50v10M4 32h10M50 32h10M12 12l7 7M45 45l7 7M52 12l-7 7M19 45l-7 7"/>',
+        leaf: '<path d="M56 8C18 10 10 34 10 34c-4 13 7 24 20 20 22-7 26-46 26-46ZM16 52c8-14 18-23 34-34"/>'
+    };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#16815b"/><g fill="none" stroke="#f7dfaa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${icons[iconName] || icons.cross}</g></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 const dailyVerses = [
     { text: "Je puis tout par celui qui me fortifie.", reference: "Philippiens 4:13", topic: "Force" },
     { text: "L'Éternel est mon berger : je ne manquerai de rien.", reference: "Psaumes 23:1", topic: "Foi" },
@@ -71,9 +116,21 @@ let profileOriginalAccount = null;
 let avatarSourceImage = null;
 let appInitialized = false;
 let leaderSession = null;
+let sharedMembers = [];
+let sharedGlobalAlerts = [];
+let cloudSyncWarningShown = false;
 
 async function ensureProfileAccount() {
-    let account = await window.mjcDesktop.getProfileAccount();
+    let remoteMember = null;
+    if (window.mjcCloud?.configured) {
+        try {
+            remoteMember = await window.mjcCloud.readCurrentMember();
+        } catch (error) {
+            console.error("Impossible de charger le profil Firebase :", error);
+            showToast("Synchronisation indisponible : profil local conservé.");
+        }
+    }
+    let account = remoteMember?.profile || await window.mjcDesktop.getProfileAccount();
     if (!account) {
         account = {
             id: crypto.randomUUID ? crypto.randomUUID() : `profile-${Date.now()}`,
@@ -89,16 +146,40 @@ async function ensureProfileAccount() {
                 notifyWeekly: true
             }
         };
-        await window.mjcDesktop.saveProfileAccount(account);
     }
+    const previousId = account.id;
+    const cloudUid = window.mjcCloud?.getUid();
+    if (cloudUid && account.id !== cloudUid) {
+        account = { ...account, id: cloudUid };
+        const results = getQuizResults().map((result) =>
+            result.playerId === previousId ? { ...result, playerId: cloudUid } : result
+        );
+        writeStorage(STORAGE_KEYS.quizResults, results);
+        writeStorage(STORAGE_KEYS.quizPlayers, getQuizPlayers().map((player) =>
+            player.id === previousId ? { ...player, id: cloudUid } : player
+        ));
+    }
+    await window.mjcDesktop.saveProfileAccount(account);
     currentAccount = account;
     syncCurrentMember();
 }
 
 function saveGlobalAlerts(alerts) {
+    const existing = getGlobalAlerts();
     writeStorage(STORAGE_KEYS.globalAlerts, alerts);
+    sharedGlobalAlerts = alerts.filter((alert) => alert.global);
     window.mjcDesktop?.syncAlarms(getVisibleAlarms());
     renderAlarms();
+    if (!window.mjcCloud?.configured) return Promise.resolve();
+    const nextIds = new Set(sharedGlobalAlerts.map((alert) => alert.id));
+    const removed = existing.filter((alert) => alert.global && !nextIds.has(alert.id));
+    return Promise.all([
+        ...sharedGlobalAlerts.map((alert) => window.mjcCloud.saveGlobalAlert(alert)),
+        ...removed.map((alert) => window.mjcCloud.deleteGlobalAlert(alert.id))
+    ]).catch((error) => {
+        console.error("Impossible de synchroniser les alertes globales :", error);
+        throw error;
+    });
 }
 
 function getMembers() {
@@ -134,16 +215,36 @@ function syncCurrentMember() {
     };
     const nextMembers = members.filter((item) => item.id !== member.id);
     saveMembers([...nextMembers, member]);
+    if (window.mjcCloud?.configured) {
+        window.mjcCloud.saveMember(member).then(() => {
+            sharedMembers = [...sharedMembers.filter((item) => item.id !== window.mjcCloud.getUid()), {
+                ...member,
+                id: window.mjcCloud.getUid()
+            }];
+        }).catch((error) => {
+            console.error("Impossible de synchroniser le membre :", error);
+            if (!cloudSyncWarningShown) {
+                cloudSyncWarningShown = true;
+                showToast("Les données restent sur ce téléphone : synchronisation impossible.");
+            }
+        });
+    }
 }
 
 function getDashboardMembers() {
     const storedMembers = getMembers();
     const players = getQuizPlayers();
-    const combined = [...storedMembers];
+    const combined = [...storedMembers, ...sharedMembers];
+    const memberIds = new Set();
+    const uniqueMembers = combined.filter((member) => {
+        if (memberIds.has(member.id)) return false;
+        memberIds.add(member.id);
+        return true;
+    });
 
     players.forEach((player) => {
-        if (combined.some((member) => member.id === player.id)) return;
-        combined.push({
+        if (uniqueMembers.some((member) => member.id === player.id)) return;
+        uniqueMembers.push({
             id: player.id,
             profile: {
                 id: player.id,
@@ -159,7 +260,7 @@ function getDashboardMembers() {
         });
     });
 
-    return combined;
+    return uniqueMembers;
 }
 
 function getMemberWeekScore(member) {
@@ -245,7 +346,7 @@ function renderAdminMembers(query = "") {
 }
 
 async function deleteMember(memberId) {
-    leaderSession = await window.mjcDesktop?.getLeaderSession();
+    leaderSession = await getActiveLeaderSession();
     if (leaderSession?.role !== "leader") {
         showToast("Reconnectez-vous en tant que Leader.");
         return;
@@ -255,6 +356,16 @@ async function deleteMember(memberId) {
         return;
     }
 
+    if (window.mjcCloud?.configured) {
+        try {
+            await window.mjcCloud.deleteMember(memberId);
+            sharedMembers = sharedMembers.filter((member) => member.id !== memberId);
+        } catch (error) {
+            console.error("Impossible de supprimer le membre Firebase :", error);
+            showToast("Suppression impossible : " + error.message);
+            return;
+        }
+    }
     saveMembers(getMembers().filter((member) => member.id !== memberId));
     writeStorage(STORAGE_KEYS.quizPlayers, getQuizPlayers().filter((player) => player.id !== memberId));
     writeStorage(STORAGE_KEYS.quizResults, getQuizResults().filter((result) =>
@@ -266,7 +377,7 @@ async function deleteMember(memberId) {
 
 async function createGlobalAlert(event) {
     event.preventDefault();
-    leaderSession = await window.mjcDesktop?.getLeaderSession();
+    leaderSession = await getActiveLeaderSession();
     if (leaderSession?.role !== "leader") {
         showToast("Reconnectez-vous en tant que Leader.");
         return;
@@ -289,12 +400,17 @@ async function createGlobalAlert(event) {
         global: true,
         createdAt: new Date().toISOString()
     };
-    saveGlobalAlerts([alert, ...getGlobalAlerts()]);
+    saveGlobalAlerts([alert, ...getGlobalAlerts()])
+        .then(() => {
+            status.textContent = "Alerte globale publiée pour tous les membres.";
+            renderAdminDashboard();
+            showToast("Alerte globale publiée.");
+        })
+        .catch((error) => {
+            status.textContent = "Impossible de publier l’alerte : " + error.message;
+        });
     form.reset();
     document.querySelector("#global-alert-time").value = "07:00";
-    status.textContent = "Alerte globale créée pour tous les membres.";
-    renderAdminDashboard();
-    showToast("Alerte globale publiée.");
 }
 
 function renderAdminRanking(ranking) {
@@ -345,38 +461,106 @@ function renderGlobalAlerts() {
 }
 
 async function restoreLeaderSession() {
-    leaderSession = await window.mjcDesktop?.getLeaderSession();
+    try {
+        leaderSession = await getActiveLeaderSession();
+    } catch (error) {
+        console.error("Impossible de restaurer la session Leader :", error);
+        document.querySelector("#leader-login-dialog").hidden = false;
+        document.querySelector("#leader-login-status").textContent =
+            getLeaderGoogleErrorMessage(error);
+        return;
+    }
     if (leaderSession?.role === "leader") {
+        if (window.mjcCloud?.configured) {
+            try {
+                sharedMembers = await window.mjcCloud.listMembers();
+                sharedGlobalAlerts = await window.mjcCloud.listGlobalAlerts();
+                renderAlarms();
+            } catch (error) {
+                console.error("Impossible de charger les données Leader :", error);
+                showToast("Données Leader inaccessibles : " + error.message);
+            }
+        }
         showView("admin");
         renderAdminDashboard();
     }
 }
 
-async function handleLeaderLogin(event) {
-    event.preventDefault();
+async function getActiveLeaderSession() {
+    return await window.mjcCloud?.getLeaderSession() || null;
+}
+
+function getLeaderGoogleErrorMessage(error) {
+    if (error.code === "auth/popup-closed-by-user") {
+        return "Connexion Google annulée.";
+    }
+    if (error.code === "auth/redirect-cancelled-by-user") {
+        return "Connexion Google annulée.";
+    }
+    if (error.code === "auth/popup-blocked") {
+        return "Le navigateur a bloqué la fenêtre Google. Autorise les fenêtres pop-up puis réessaie.";
+    }
+    if (error.code === "auth/unauthorized-domain") {
+        return "Ce domaine n’est pas autorisé dans les paramètres Firebase.";
+    }
+    if (error.code === "auth/operation-not-allowed") {
+        return "La connexion Google n’est pas activée dans Firebase.";
+    }
+    if (error.code === "auth/network-request-failed") {
+        return "Connexion réseau impossible. Vérifie Internet puis réessaie.";
+    }
+    return error.message || "La connexion Google a échoué. Réessaie.";
+}
+
+async function handleLeaderGoogleLogin(event) {
     const status = document.querySelector("#leader-login-status");
-    const username = document.querySelector("#leader-username").value;
-    const password = document.querySelector("#leader-password").value;
-    const valid = await window.mjcDesktop?.leaderLogin(username, password);
-    if (!valid) {
-        status.textContent = "Nom d’utilisateur ou mot de passe incorrect.";
+    const button = event.currentTarget;
+    status.textContent = "";
+    if (!window.mjcCloud?.configured) {
+        status.textContent = "La connexion Google est indisponible : Firebase n’est pas configuré.";
         return;
     }
+    button.disabled = true;
+    try {
+        const started = await window.mjcCloud.leaderGoogleLogin();
+        if (!started) status.textContent = "La redirection Google n’a pas pu démarrer. Réessaie.";
+        else status.textContent = "Ouverture de Google pour choisir le compte Leader…";
+    } catch (error) {
+        status.textContent = getLeaderGoogleErrorMessage(error);
+    } finally {
+        button.disabled = false;
+    }
+}
 
-    leaderSession = await window.mjcDesktop.getLeaderSession();
+async function completeLeaderLogin(status) {
+    leaderSession = await getActiveLeaderSession();
+    if (leaderSession?.role !== "leader") {
+        status.textContent = "Google n’a pas confirmé une session Leader. Réessaie.";
+        return false;
+    }
+    if (window.mjcCloud?.configured) {
+        try {
+            sharedMembers = await window.mjcCloud.listMembers();
+            sharedGlobalAlerts = await window.mjcCloud.listGlobalAlerts();
+        } catch (error) {
+            status.textContent = "Connexion réussie, mais chargement des données impossible : " + error.message;
+            return false;
+        }
+    }
     document.querySelector("#leader-login-dialog").hidden = true;
-    document.querySelector("#leader-login-form").reset();
-    document.querySelector("#leader-username").value = "MJC";
-    document.querySelector("#leader-password").type = "password";
-    document.querySelector("#leader-password-toggle").textContent = "Afficher";
-    document.querySelector("#leader-password-toggle").setAttribute("aria-pressed", "false");
     showView("admin");
     renderAdminDashboard();
     showToast("Espace Leader ouvert.");
+    return true;
 }
 
 async function logoutLeader() {
-    await window.mjcDesktop?.leaderLogout();
+    try {
+        await window.mjcCloud?.leaderLogout();
+    } catch (error) {
+        showToast("Déconnexion Google impossible : " + error.message);
+        return;
+    }
     leaderSession = null;
     showView("accueil");
     showToast("Espace Leader fermé.");
@@ -410,14 +594,39 @@ function showAdminMember(memberId) {
     const profile = member.profile || {};
     const detail = document.querySelector("#admin-member-detail");
     if (!detail) return;
+    setAdminTab("members");
+    const prayers = member.prayers || [];
+    const alarms = member.alarms || [];
+    const results = [...(member.quizResults || [])].sort((a, b) =>
+        new Date(b.createdAt) - new Date(a.createdAt)
+    );
     detail.innerHTML = `
-        <strong>${escapeHtml(profile.name || "Membre")}</strong>
-        <p>@${escapeHtml(profile.username || "utilisateur")} · ${escapeHtml(profile.email || "E-mail non renseigné")}</p>
-        <p>${escapeHtml(profile.phone || "Téléphone non renseigné")} · ${escapeHtml(profile.city || "Ville non renseignée")}, ${escapeHtml(profile.country || "Pays non renseigné")}</p>
-        <p>${escapeHtml(profile.bio || "Aucune biographie.")}</p>
-        <p>${(member.prayers || []).length} prières · ${(member.alarms || []).length} alertes · ${getMemberWeekScore(member)} points cette semaine</p>
+        <strong>${escapeHtml(profile.name || "Membre")} · @${escapeHtml(profile.username || "utilisateur")}</strong>
+        <p><b>E-mail :</b> ${escapeHtml(profile.email || "Non renseigné")}</p>
+        <p><b>Téléphone :</b> ${escapeHtml(profile.phone || "Non renseigné")}</p>
+        <p><b>Date de naissance :</b> ${escapeHtml(profile.birthDate || "Non renseignée")} · <b>Genre :</b> ${escapeHtml(profile.gender || "Non renseigné")}</p>
+        <p><b>Ville / pays :</b> ${escapeHtml(profile.city || "Non renseignée")}, ${escapeHtml(profile.country || "Non renseigné")}</p>
+        <p><b>Langue :</b> ${escapeHtml(profile.language || "Non renseignée")} · <b>Inscription :</b> ${escapeHtml(formatDate(profile.createdAt))}</p>
+        <p><b>Biographie :</b> ${escapeHtml(profile.bio || "Aucune biographie.")}</p>
+        <p><b>Activité :</b> ${prayers.length} prières · ${alarms.length} alertes personnelles · ${(member.favorites || []).length} favoris · ${getMemberWeekScore(member)} points cette semaine</p>
+        <h4>Prières enregistrées</h4>
+        ${prayers.length ? prayers.map((prayer) => `<p>${escapeHtml(prayer.title)} — ${escapeHtml(prayer.message)} <small>(${escapeHtml(formatDate(prayer.createdAt))})</small></p>`).join("") : "<p>Aucune prière.</p>"}
+        <h4>Alertes personnelles</h4>
+        ${alarms.length ? alarms.map((alarm) => `<p>${escapeHtml(alarm.title)} · ${escapeHtml(alarm.time)} · ${escapeHtml(alarmDaysText(alarm.days || []))}</p>`).join("") : "<p>Aucune alerte personnelle.</p>"}
+        <h4>Résultats du quiz</h4>
+        ${results.length ? results.map((result) => `<p>${escapeHtml(result.dayKey || "")} · ${escapeHtml(result.score)} pts · ${escapeHtml(result.correct)}/5 réponses justes</p>`).join("") : "<p>Aucun résultat.</p>"}
     `;
     detail.hidden = false;
+    detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function setAdminTab(tabName) {
+    document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.adminTab === tabName);
+    });
+    document.querySelectorAll("[data-admin-panel]").forEach((panel) => {
+        panel.classList.toggle("active", panel.dataset.adminPanel === tabName);
+    });
 }
 
 function readStorage(key, fallback) {
@@ -589,18 +798,6 @@ function readStorage(key, fallback) {
             return;
         }
 
-        function createIconAvatar(iconName) {
-            const icons = {
-                cross: '<path d="M28 8h8v16h16v8H36v24h-8V32H12v-8h16Z"/>',
-                dove: '<path d="M10 32c13-1 19-8 23-18 2 10 7 14 16 16-7 1-11 5-13 11-5-5-11-8-26-9Z"/><circle cx="34" cy="27" r="2"/>',
-                book: '<path d="M8 12h20a8 8 0 0 1 8 8v34a8 8 0 0 0-8-8H8Zm48 0H36a8 8 0 0 0-8 8v34a8 8 0 0 1 8-8h20Z"/>',
-                heart: '<path d="M32 56 10 34C-1 23 7 8 20 8c6 0 10 3 12 8 2-5 6-8 12-8 13 0 21 15 10 26Z"/>',
-                sun: '<circle cx="32" cy="32" r="12"/><path d="M32 4v10M32 50v10M4 32h10M50 32h10M12 12l7 7M45 45l7 7M52 12l-7 7M19 45l-7 7"/>',
-                leaf: '<path d="M56 8C18 10 10 34 10 34c-4 13 7 24 20 20 22-7 26-46 26-46ZM16 52c8-14 18-23 34-34"/>'
-            };
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#16815b"/><g fill="none" stroke="#f7dfaa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${icons[iconName] || icons.cross}</g></svg>`;
-            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-        }
         if (file.size > 5 * 1024 * 1024) {
             showToast("La photo doit faire moins de 5 Mo.");
             return;
@@ -658,7 +855,9 @@ function getAlarms() {
 }
 
 function getGlobalAlerts() {
-    return readStorage(STORAGE_KEYS.globalAlerts, []);
+    const localAlerts = readStorage(STORAGE_KEYS.globalAlerts, []);
+    const ids = new Set(localAlerts.map((alert) => alert.id));
+    return [...localAlerts, ...sharedGlobalAlerts.filter((alert) => !ids.has(alert.id))];
 }
 
 function getVisibleAlarms() {
@@ -1069,12 +1268,27 @@ function getDailyQuizQuestions() {
     const dayNumber = Math.floor(
         (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(today.getFullYear(), 0, 0)) / 86400000
     );
-    const levels = ["Facile", "Moyen", "Difficile", "Expert", "Expert"];
+    const levels = [
+        { difficulty: "Facile", count: 3 },
+        { difficulty: "Moyen", count: 3 },
+        { difficulty: "Difficile", count: 2 },
+        { difficulty: "Expert", count: 2 }
+    ];
 
-    return levels.map((level, index) => {
-        const pool = quizQuestions.filter((question) => question.difficulty === level);
-        return pool[(dayNumber + index * 3) % pool.length];
+    return levels.flatMap(({ difficulty, count }) => {
+        const pool = quizQuestions.filter((question) => question.difficulty === difficulty);
+        const offset = dayNumber % pool.length;
+        return Array.from({ length: count }, (_, index) => pool[(offset + index) % pool.length]);
     });
+}
+
+function getQuizQuestionDuration(question) {
+    return {
+        Facile: 20,
+        Moyen: 25,
+        Difficile: 30,
+        Expert: 35
+    }[question.difficulty];
 }
 
 function getPlayerResult(playerId, dayKey = getDayKey()) {
@@ -1144,10 +1358,10 @@ function renderQuizState() {
 
     if (result) {
         document.querySelector("#quiz-result-title").textContent =
-            result.correct >= 4 ? "Excellent travail !" : result.correct >= 2 ? "Bien joué !" : "Continue à apprendre !";
+            result.correct >= 8 ? "Excellent travail !" : result.correct >= 5 ? "Bien joué !" : "Continue à apprendre !";
         document.querySelector("#quiz-result-score").textContent = `${result.score} points`;
         document.querySelector("#quiz-result-message").textContent =
-            `${result.correct}/5 bonnes réponses. ${getEncouragement(result.correct, result.score)}`;
+            `${result.correct}/10 bonnes réponses. ${getEncouragement(result.correct, result.score)}`;
     }
 }
 
@@ -1176,7 +1390,7 @@ function startQuiz() {
 function renderQuizQuestion() {
     clearInterval(quizTimer);
     const question = quizState.questions[quizState.index];
-    const duration = [20, 18, 16, 14, 12][quizState.index];
+    const duration = getQuizQuestionDuration(question);
     quizState.remaining = duration;
 
     document.querySelector("#quiz-progress").textContent =
@@ -1200,7 +1414,7 @@ function renderQuizQuestion() {
 }
 
 function updateQuizTimer() {
-    const duration = [20, 18, 16, 14, 12][quizState.index];
+    const duration = getQuizQuestionDuration(quizState.questions[quizState.index]);
     document.querySelector("#quiz-timer").textContent = `${quizState.remaining} s`;
     document.querySelector("#quiz-timer-bar").style.width = `${(quizState.remaining / duration) * 100}%`;
 }
@@ -1255,8 +1469,8 @@ function finishQuiz() {
 }
 
 function getEncouragement(correct, score) {
-    if (correct === 5) return "Ta connaissance brille comme une lampe : continue à faire rayonner la Parole.";
-    if (correct >= 3) return "Tu avances avec sagesse. Chaque réponse te rapproche encore davantage de la Bible.";
+    if (correct === 10) return "Ta connaissance brille comme une lampe : continue à faire rayonner la Parole.";
+    if (correct >= 6) return "Tu avances avec sagesse. Chaque réponse te rapproche encore davantage de la Bible.";
     if (correct >= 1) return "Ne baisse pas les bras : la parole de Dieu grandit en toi jour après jour.";
     return "Même les champions commencent par apprendre. Demain est une nouvelle chance !";
 }
@@ -1315,9 +1529,18 @@ function showView(viewName) {
     document.querySelectorAll(".view").forEach((view) => {
         view.classList.toggle("active", view.id === `view-${viewName}`);
     });
-    document.querySelectorAll("[data-view-link]").forEach((link) => {
+    document.querySelectorAll("#primary-navigation [data-view-link]").forEach((link) => {
+        link.classList.toggle("active", link.dataset.viewLink === viewName);
+        if (link.dataset.viewLink === viewName) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+    });
+    document.querySelectorAll("#nav-more-menu [data-view-link]").forEach((link) => {
         link.classList.toggle("active", link.dataset.viewLink === viewName);
     });
+    document.querySelector("#nav-more-button").classList.toggle(
+        "active",
+        ["prieres", "favoris", "profile"].includes(viewName)
+    );
     const titles = {
         accueil: "Bonjour",
         alarmes: "Alertes de prière",
@@ -1331,6 +1554,13 @@ function showView(viewName) {
     document.querySelector("#page-title").textContent = titles[viewName] || "MJC";
 }
 
+function closeNavigationMoreMenu() {
+    document.querySelector("#nav-more-menu").hidden = true;
+    document.querySelector("#nav-more-button").setAttribute("aria-expanded", "false");
+}
+
+let lastCalendarDate = new Date().toDateString();
+
 function updateClock() {
     const now = new Date();
     document.querySelector("#live-clock").textContent =
@@ -1339,13 +1569,32 @@ function updateClock() {
         new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(now);
     document.querySelector("#today-label").textContent =
         new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(now);
+    if (now.toDateString() !== lastCalendarDate) {
+        lastCalendarDate = now.toDateString();
+        renderAlarms();
+    }
 }
 
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) updateClock();
+});
+
 document.addEventListener("click", (event) => {
+    const moreButton = event.target.closest("#nav-more-button");
+    if (moreButton) {
+        const menu = document.querySelector("#nav-more-menu");
+        menu.hidden = !menu.hidden;
+        moreButton.setAttribute("aria-expanded", String(!menu.hidden));
+        return;
+    }
+
+    if (!event.target.closest("#nav-more-menu")) closeNavigationMoreMenu();
+
     const viewLink = event.target.closest("[data-view-link]");
     if (viewLink) {
         event.preventDefault();
         showView(viewLink.dataset.viewLink);
+        closeNavigationMoreMenu();
     }
 
     const favoriteButton = event.target.closest("[data-favorite]");
@@ -1400,9 +1649,13 @@ document.addEventListener("click", (event) => {
     if (deleteGlobalAlertButton) {
         saveGlobalAlerts(getGlobalAlerts().filter((alert) =>
             alert.id !== deleteGlobalAlertButton.dataset.deleteGlobalAlert
-        ));
-        renderAdminDashboard();
-        showToast("Alerte globale supprimée.");
+        )).then(() => {
+            renderAdminDashboard();
+            showToast("Alerte globale supprimée.");
+        }).catch((error) => {
+            console.error("Impossible de supprimer l’alerte globale :", error);
+            showToast("Suppression impossible : " + error.message);
+        });
     }
 
     const answerButton = event.target.closest("[data-answer]");
@@ -1410,6 +1663,13 @@ document.addEventListener("click", (event) => {
 
     const adminMemberButton = event.target.closest("[data-admin-member]");
     if (adminMemberButton) showAdminMember(adminMemberButton.dataset.adminMember);
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        closeNavigationMoreMenu();
+        document.querySelector("#nav-more-button").focus();
+    }
 });
 
 function findFavoriteBibleRecord(key) {
@@ -1594,6 +1854,7 @@ document.querySelectorAll("[data-avatar-icon]").forEach((button) => {
         currentAccount = updatedAccount;
         syncCurrentMember();
         renderProfile();
+        renderQuizPlayers();
         document.querySelector("#avatar-icons").hidden = true;
         showToast("Avatar enregistré.");
     });
@@ -1619,10 +1880,6 @@ document.querySelector("#delete-account-confirm").addEventListener("click", asyn
 });
 
 document.querySelector("#start-quiz").addEventListener("click", startQuiz);
-document.querySelector("#restart-quiz").addEventListener("click", () => {
-    document.querySelector("#quiz-result").hidden = true;
-    document.querySelector("#quiz-start").hidden = false;
-});
 
 document.querySelector("#open-whatsapp-group").addEventListener("click", async () => {
     try {
@@ -1663,25 +1920,21 @@ async function shareApplication() {
     }
 }
 
-document.querySelector("#share-app-nav").addEventListener("click", shareApplication);
+document.querySelector("#share-app-nav").addEventListener("click", () => {
+    closeNavigationMoreMenu();
+    shareApplication();
+});
 document.querySelector("#share-app-profile").addEventListener("click", shareApplication);
 document.querySelector("#leader-access-button").addEventListener("click", () => {
+    closeNavigationMoreMenu();
     document.querySelector("#leader-login-dialog").hidden = false;
-    document.querySelector("#leader-username").focus();
+    document.querySelector("#leader-google-login-button").focus();
 });
 document.querySelector("#leader-login-cancel").addEventListener("click", () => {
     document.querySelector("#leader-login-dialog").hidden = true;
     document.querySelector("#leader-login-status").textContent = "";
 });
-document.querySelector("#leader-login-form").addEventListener("submit", handleLeaderLogin);
-document.querySelector("#leader-password-toggle").addEventListener("click", (event) => {
-    const input = document.querySelector("#leader-password");
-    const visible = input.type === "text";
-    input.type = visible ? "password" : "text";
-    event.currentTarget.textContent = visible ? "Afficher" : "Masquer";
-    event.currentTarget.setAttribute("aria-pressed", String(!visible));
-    event.currentTarget.setAttribute("aria-label", visible ? "Afficher le mot de passe" : "Masquer le mot de passe");
-});
+document.querySelector("#leader-google-login-button").addEventListener("click", handleLeaderGoogleLogin);
 document.querySelector("#admin-logout").addEventListener("click", logoutLeader);
 document.querySelector("#admin-refresh").addEventListener("click", () => {
     renderAdminDashboard();
@@ -1706,21 +1959,66 @@ document.querySelector("#admin-member-search").addEventListener("input", (event)
 });
 document.querySelector("#global-alert-form").addEventListener("submit", createGlobalAlert);
 document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
-    tab.addEventListener("click", () => {
-        document.querySelectorAll("[data-admin-tab]").forEach((item) =>
-            item.classList.toggle("active", item === tab)
-        );
-        document.querySelectorAll("[data-admin-panel]").forEach((panel) =>
-            panel.classList.toggle("active", panel.dataset.adminPanel === tab.dataset.adminTab)
-        );
-    });
+    tab.addEventListener("click", () => setAdminTab(tab.dataset.adminTab));
 });
 
 document.querySelector("#alarm-time").value = "07:00";
 
+const installAppButton = document.querySelector("#install-app-button");
+let deferredInstallPrompt = null;
+const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandaloneApp = window.matchMedia("(display-mode: standalone)").matches ||
+    navigator.standalone === true;
+
+if (!isStandaloneApp) {
+    installAppButton.hidden = false;
+    installAppButton.textContent = isIosDevice ? "Ajouter" : "Installer";
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installAppButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    installAppButton.hidden = true;
+});
+
+installAppButton.addEventListener("click", async () => {
+    if (deferredInstallPrompt) {
+        await deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === "accepted") installAppButton.hidden = true;
+        deferredInstallPrompt = null;
+        return;
+    }
+
+    showToast(isIosDevice
+        ? "Dans Safari : Partager, puis « Sur l’écran d’accueil »."
+        : "Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+});
+
 async function initializeApp() {
     if (appInitialized) return;
     appInitialized = true;
+    let googleRedirectResult = null;
+    if (window.mjcCloud?.configured) {
+        try {
+            await window.mjcCloud.initialize();
+            sharedGlobalAlerts = await window.mjcCloud.listGlobalAlerts();
+        } catch (error) {
+            console.error("Impossible de démarrer la synchronisation Firebase :", error);
+            showToast("Connexion Firebase indisponible : les données restent sur ce téléphone.");
+        }
+        try {
+            googleRedirectResult = await window.mjcCloud.completeLeaderGoogleRedirect();
+        } catch (error) {
+            googleRedirectResult = { status: "error", message: getLeaderGoogleErrorMessage(error) };
+        }
+    }
     await ensureProfileAccount();
     applyAccountPreferences();
     renderProfile();
@@ -1734,7 +2032,25 @@ async function initializeApp() {
     setInterval(updateClock, 1000);
     window.mjcDesktop?.syncAlarms(getVisibleAlarms());
     loadBible();
-    restoreLeaderSession();
+    if (googleRedirectResult?.status === "signed-in") {
+        const dialog = document.querySelector("#leader-login-dialog");
+        const status = document.querySelector("#leader-login-status");
+        dialog.hidden = false;
+        try {
+            await completeLeaderLogin(status);
+        } catch (error) {
+            console.error("Impossible d’ouvrir l’espace Leader après Google :", error);
+            status.textContent = getLeaderGoogleErrorMessage(error);
+        }
+    } else if (googleRedirectResult) {
+        document.querySelector("#leader-login-dialog").hidden = false;
+        document.querySelector("#leader-login-status").textContent =
+            googleRedirectResult.status === "unauthorized"
+                ? "Ce compte Google n’est pas autorisé pour l’accès Leader."
+                : googleRedirectResult.message || "La connexion Google a échoué. Réessaie.";
+    } else {
+        await restoreLeaderSession();
+    }
 }
 
 initializeApp();

@@ -9,7 +9,4 @@ contextBridge.exposeInMainWorld("mjcDesktop", {
     saveProfileAccount: (account) => ipcRenderer.invoke("profile:save-account", account),
     updateProfileAccount: (account) => ipcRenderer.invoke("profile:update-account", account),
     deleteProfileAccount: () => ipcRenderer.invoke("profile:delete-account"),
-    leaderLogin: (username, password) => ipcRenderer.invoke("leader:login", username, password),
-    leaderLogout: () => ipcRenderer.invoke("leader:logout"),
-    getLeaderSession: () => ipcRenderer.invoke("leader:get-session")
 });

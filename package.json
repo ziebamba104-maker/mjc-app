@@ -1,52 +1,13 @@
 {
-  "name": "mjc-desktop",
+  "name": "mjc-mobile",
   "version": "1.0.0",
-  "description": "MJC - Mouvement des Jeunes en Christ",
-  "main": "main.js",
+  "description": "MJC mobile installable web app",
   "author": "MJC",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "start": "electron .",
     "test": "node --test leader-auth.test.js",
-    "build": "electron-builder --win nsis",
-    "build:portable": "electron-builder --win portable"
+    "build": "node build-mobile.js"
   },
-  "build": {
-    "appId": "org.mjc.desktop",
-    "productName": "MJC",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "main.js",
-      "preload.js",
-      "index.html",
-      "styles.css",
-      "app.js",
-      "app-config.js",
-      "download.html",
-      ".github/workflows/publish.yml",
-      "leader-auth.js",
-      "bible-fr.json",
-      "mjc-logo-new.png"
-    ],
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "mjc-logo-new.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "MJC"
-    }
-  },
-  "devDependencies": {
-    "electron": "^39.2.7",
-    "electron-builder": "^26.0.12"
-  }
+  "dependencies": {}
 }

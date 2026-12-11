@@ -17,22 +17,17 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build -- --publish never
+      - run: npm run build
       - run: |
-          New-Item -ItemType Directory -Path site -Force
-          Copy-Item download.html site/index.html
-          Copy-Item mjc-logo-new.png site/
-          New-Item -ItemType Directory -Path site/dist -Force
-          Copy-Item "dist/MJC Setup 1.0.0.exe" site/dist/
-          New-Item -ItemType File -Path site/.nojekyll
+          mkdir -p site
+          cp -R build-mobile/. site/
+          touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
