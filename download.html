@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#071a16">
+    <title>Télécharger MJC</title>
+    <link rel="icon" href="mjc-logo-new.png" type="image/png">
+    <style>
+        :root { color-scheme: dark; font-family: Inter, "Segoe UI", Arial, sans-serif; }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            color: #fff;
+            background: radial-gradient(circle at 20% 15%, rgba(224, 174, 72, .18), transparent 30%), #071a16;
+        }
+        main {
+            width: min(620px, 100%);
+            padding: clamp(28px, 7vw, 48px);
+            border: 1px solid rgba(224, 174, 72, .35);
+            border-radius: 24px;
+            text-align: center;
+            background: rgba(255, 255, 255, .06);
+        }
+        img { width: 190px; max-width: 70%; }
+        h1 { margin: 18px 0 8px; font-family: Georgia, serif; font-size: clamp(2rem, 6vw, 3.2rem); }
+        p { color: #bfd0c8; line-height: 1.65; }
+        a {
+            display: inline-block;
+            margin-top: 18px;
+            padding: 13px 22px;
+            border-radius: 10px;
+            color: #071a16;
+            background: #e0ae48;
+            font-weight: 800;
+            text-decoration: none;
+        }
+        small { display: block; margin-top: 20px; color: #91a79d; }
+    </style>
+</head>
+<body>
+    <main>
+        <img src="mjc-logo-new.png" alt="MJC">
+        <h1>MJC pour Windows</h1>
+        <p>Bible complète, versets du jour, prières, alertes et quiz biblique dans une application de bureau.</p>
+        <a href="dist/MJC%20Setup%201.0.0.exe" download>Télécharger l’application</a>
+        <small>Windows 64 bits · Version 1.0.0</small>
+    </main>
+</body>
+</html>
