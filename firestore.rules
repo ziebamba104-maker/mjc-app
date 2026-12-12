@@ -34,5 +34,48 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update, delete: if isLeader();
     }
+
+    function validTestimonial(data, expectedStatus) {
+      return data.keys().hasOnly([
+          "ownerUid", "authorUid", "status", "content", "username", "payload"
+        ])
+        && data.keys().hasAll([
+          "ownerUid", "authorUid", "status", "content", "username", "payload"
+        ])
+        && data.ownerUid is string
+        && data.authorUid is string
+        && data.status == expectedStatus
+        && data.content is string
+        && data.content.size() >= 20
+        && data.content.size() <= 1200
+        && data.username is string
+        && data.username.size() >= 3
+        && data.username.size() <= 30
+        && data.payload is string;
+    }
+
+    match /testimonialSubmissions/{testimonialId} {
+      allow read: if isLeader()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.authorUid == request.auth.uid
+        && validTestimonial(request.resource.data, "pending");
+      allow update: if isLeader()
+        && (
+          validTestimonial(request.resource.data, "approved")
+          || validTestimonial(request.resource.data, "rejected")
+        );
+      allow delete: if isLeader()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    match /testimonials/{testimonialId} {
+      allow read: if signedIn();
+      allow create, update: if isLeader()
+        && validTestimonial(request.resource.data, "approved");
+      allow delete: if isLeader()
+        || (signedIn() && resource.data.authorUid == request.auth.uid);
+    }
   }
 }

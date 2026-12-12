@@ -49,6 +49,9 @@
                 <button class="nav-more-option" type="button" role="menuitem" data-view-link="favoris">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg></span>Favoris
                 </button>
+                <button class="nav-more-option" type="button" role="menuitem" data-view-link="temoignages">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 4Zm4 4h8m-8 3h5"/></svg></span>Témoignages
+                </button>
                 <button class="nav-more-option" type="button" role="menuitem" data-view-link="profile">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>Mon profil
                 </button>
@@ -273,6 +276,40 @@
                 <div id="favorite-list" class="verse-grid"></div>
             </section>
 
+            <section class="view" id="view-temoignages">
+                <div class="section-heading">
+                    <div><p class="eyebrow">Histoires de foi</p><h2>Témoignages</h2></div>
+                    <p>Lis les témoignages publiés et partage ton histoire avec la communauté.</p>
+                </div>
+                <div class="testimonial-layout">
+                    <form id="testimonial-form" class="panel form-panel">
+                        <h3>Partager mon témoignage</h3>
+                        <label for="testimonial-content">Ton témoignage</label>
+                        <textarea id="testimonial-content" name="content" rows="7" minlength="20" maxlength="1200" required></textarea>
+                        <label class="testimonial-consent">
+                            <input name="publicConsent" type="checkbox" required>
+                            <span>J’accepte que mon témoignage et mon nom d’utilisateur soient visibles par les membres s’il est approuvé par un Leader.</span>
+                        </label>
+                        <button class="button button-primary" type="submit">Envoyer pour validation</button>
+                        <p id="testimonial-form-status" class="form-status" role="status"></p>
+                    </form>
+                    <section class="panel testimonial-panel">
+                        <div class="panel-heading">
+                            <div><p class="eyebrow">Partages de la communauté</p><h3>Témoignages publiés</h3></div>
+                            <button id="testimonial-refresh" type="button">Actualiser</button>
+                        </div>
+                        <div id="testimonial-list" class="testimonial-list" aria-live="polite">
+                            <p class="empty">Chargement des témoignages...</p>
+                        </div>
+                    </section>
+                </div>
+                <section class="panel testimonial-submissions-panel">
+                    <p class="eyebrow">Mes partages</p>
+                    <h3>État de mes témoignages</h3>
+                    <div id="my-testimonial-list" class="testimonial-list"></div>
+                </section>
+            </section>
+
             <section class="view" id="view-profile">
                 <div class="profile-header panel">
                     <div class="profile-avatar-wrap">
@@ -358,6 +395,11 @@
                             <label><span>Notifications du quiz</span><input name="notifyQuiz" type="checkbox" disabled></label>
                             <label><span>Résumé hebdomadaire</span><input name="notifyWeekly" type="checkbox" disabled></label>
                         </div>
+                        <div class="notification-controls">
+                            <p>Sans frais, les rappels fonctionnent lorsque MJC est ouverte. Le téléphone peut suspendre l’application en arrière-plan; le son et le badge dépendent aussi de ses réglages.</p>
+                            <button id="prayer-notification-toggle" class="button button-secondary-dark" type="button">Activer les rappels</button>
+                            <p id="prayer-notification-status" class="form-status" role="status"></p>
+                        </div>
                     </section>
                 </form>
 
@@ -398,7 +440,7 @@
                         <p class="eyebrow">Aide et informations</p>
                         <h3>Support</h3>
                         <details><summary>Conditions d’utilisation</summary><p>MJC est une application personnelle dédiée à la prière, à la Bible et au suivi spirituel.</p></details>
-                        <details><summary>Politique de confidentialité</summary><p>Les données sont enregistrées localement sur cet appareil et ne sont pas envoyées à un serveur MJC.</p></details>
+                        <details><summary>Politique de confidentialité</summary><p>Le profil, les prières, alertes, favoris et résultats peuvent être synchronisés avec Firebase pour les fonctionnalités communautaires et l’espace Leader. Un témoignage envoyé est transmis à Firebase pour validation; s’il est approuvé, son texte et ton nom d’utilisateur sont visibles aux utilisateurs de MJC. Les rappels système activés sur cet appareil restent gérés localement.</p></details>
                         <details><summary>À propos</summary><p>MJC — Mouvement des Jeunes en Christ. Application hors ligne pour grandir dans la foi.</p></details>
                         <button id="share-app-profile" class="button button-primary" type="button">Partager l’application</button>
                         <button id="delete-account-button" class="button button-danger" type="button">Supprimer mon compte</button>
@@ -434,6 +476,7 @@
                     <button type="button" data-admin-tab="quiz">Classement quiz</button>
                     <button type="button" data-admin-tab="alerts">Alertes globales</button>
                     <button type="button" data-admin-tab="activity">Activité</button>
+                    <button type="button" data-admin-tab="testimonials">Témoignages</button>
                 </div>
 
                 <section class="admin-tab-panel active" data-admin-panel="overview">
@@ -517,6 +560,17 @@
                             <div id="admin-alarm-list"></div>
                         </article>
                     </div>
+                </section>
+
+                <section class="admin-tab-panel" data-admin-panel="testimonials">
+                    <section class="panel">
+                        <div class="panel-heading">
+                            <div><p class="eyebrow">Modération</p><h3>Témoignages à valider</h3></div>
+                            <button id="admin-testimonial-refresh" type="button">Actualiser</button>
+                        </div>
+                        <p id="admin-testimonial-status" class="form-status" role="status"></p>
+                        <div id="admin-testimonial-queue" class="testimonial-list"></div>
+                    </section>
                 </section>
             </section>
         </main>

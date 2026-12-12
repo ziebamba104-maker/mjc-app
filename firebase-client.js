@@ -116,6 +116,38 @@
         return body;
     }
 
+    async function queryCollectionByOwner(collectionId, auth, ownerUid) {
+        const response = await fetch(
+            `${documentsUrl}:runQuery?key=${encodeURIComponent(config.apiKey)}`,
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${auth.idToken}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    structuredQuery: {
+                        from: [{ collectionId }],
+                        where: {
+                            fieldFilter: {
+                                field: { fieldPath: "ownerUid" },
+                                op: "EQUAL",
+                                value: { stringValue: ownerUid }
+                            }
+                        }
+                    }
+                })
+            }
+        );
+        const body = await response.json().catch(() => []);
+        if (!response.ok) {
+            throw new Error(body.error?.message || `Firestore a répondu avec le statut ${response.status}.`);
+        }
+        return (Array.isArray(body) ? body : [])
+            .map((result) => parsePayload(result.document))
+            .filter(Boolean);
+    }
+
     function parsePayload(document) {
         const payload = document?.fields?.payload?.stringValue;
         if (!payload) return null;
@@ -131,6 +163,19 @@
             fields: {
                 ownerUid: { stringValue: ownerUid },
                 payload: { stringValue: JSON.stringify(payload) }
+            }
+        };
+    }
+
+    function toTestimonialDocument(testimonial) {
+        return {
+            fields: {
+                ownerUid: { stringValue: testimonial.ownerUid },
+                authorUid: { stringValue: testimonial.authorUid },
+                status: { stringValue: testimonial.status },
+                content: { stringValue: testimonial.content },
+                username: { stringValue: testimonial.username },
+                payload: { stringValue: JSON.stringify(testimonial) }
             }
         };
     }
@@ -205,6 +250,86 @@
         const auth = await getAuth(leaderStorageKey);
         if (!auth) throw new Error("Reconnectez-vous en tant que Leader.");
         await firestore(`globalAlerts/${encodeURIComponent(alertId)}`, auth, "DELETE");
+    }
+
+    async function listPublishedTestimonials() {
+        if (!configured || !uid) return [];
+        const auth = await getAuth(authStorageKey);
+        const response = await firestore("testimonials?pageSize=1000", auth);
+        return (response?.documents || []).map(parsePayload).filter(Boolean);
+    }
+
+    async function listMyTestimonialSubmissions() {
+        if (!configured || !uid) return [];
+        const auth = await getAuth(authStorageKey);
+        return queryCollectionByOwner("testimonialSubmissions", auth, uid);
+    }
+
+    async function listTestimonialSubmissions() {
+        const auth = await getAuth(leaderStorageKey);
+        if (!auth) throw new Error("Reconnectez-vous en tant que Leader.");
+        const response = await firestore("testimonialSubmissions?pageSize=1000", auth);
+        return (response?.documents || []).map(parsePayload).filter(Boolean);
+    }
+
+    async function submitTestimonial(content, username) {
+        if (!configured || !uid) throw new Error("La connexion Firebase est indisponible.");
+        const auth = await getAuth(authStorageKey);
+        const id = globalThis.crypto?.randomUUID?.() ||
+            `testimony-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        const testimonial = {
+            id,
+            ownerUid: uid,
+            authorUid: uid,
+            username,
+            content,
+            status: "pending",
+            createdAt: new Date().toISOString()
+        };
+        await firestore(`testimonialSubmissions/${encodeURIComponent(id)}`, auth, "PATCH", toTestimonialDocument(testimonial));
+        return testimonial;
+    }
+
+    async function moderateTestimonial(testimonialId, action) {
+        if (action !== "approve" && action !== "reject") {
+            throw new Error("Action de modération invalide.");
+        }
+        const auth = await getAuth(leaderStorageKey);
+        if (!auth) throw new Error("Reconnectez-vous en tant que Leader.");
+        const document = await firestore(`testimonialSubmissions/${encodeURIComponent(testimonialId)}`, auth);
+        const testimonial = parsePayload(document);
+        if (!testimonial || testimonial.status !== "pending") {
+            throw new Error("Ce témoignage n’est plus en attente de validation.");
+        }
+        const reviewed = {
+            ...testimonial,
+            status: action === "approve" ? "approved" : "rejected",
+            reviewedAt: new Date().toISOString()
+        };
+        if (action === "approve") {
+            await firestore(`testimonials/${encodeURIComponent(testimonialId)}`, auth, "PATCH", toTestimonialDocument(reviewed));
+        }
+        await firestore(
+            `testimonialSubmissions/${encodeURIComponent(testimonialId)}`,
+            auth,
+            "PATCH",
+            toTestimonialDocument(reviewed)
+        );
+        return reviewed;
+    }
+
+    async function deleteMyTestimonial(testimonialId) {
+        if (!configured || !uid) throw new Error("La connexion Firebase est indisponible.");
+        const auth = await getAuth(authStorageKey);
+        const document = await firestore(`testimonialSubmissions/${encodeURIComponent(testimonialId)}`, auth);
+        const testimonial = parsePayload(document);
+        if (!testimonial || testimonial.ownerUid !== uid) {
+            throw new Error("Ce témoignage est introuvable.");
+        }
+        if (testimonial.status === "approved") {
+            await firestore(`testimonials/${encodeURIComponent(testimonialId)}`, auth, "DELETE");
+        }
+        await firestore(`testimonialSubmissions/${encodeURIComponent(testimonialId)}`, auth, "DELETE");
     }
 
     async function saveLeaderAuth(user, email) {
@@ -300,6 +425,12 @@
         listGlobalAlerts,
         saveGlobalAlert,
         deleteGlobalAlert,
+        listPublishedTestimonials,
+        listMyTestimonialSubmissions,
+        listTestimonialSubmissions,
+        submitTestimonial,
+        moderateTestimonial,
+        deleteMyTestimonial,
         getUid: () => uid,
         leaderGoogleLogin,
         completeLeaderGoogleRedirect,

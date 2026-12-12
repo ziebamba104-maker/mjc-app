@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "test": "node --test daily-verse.test.js install-flow.test.js leader-auth.test.js profile-accent.test.js quiz-feedback.test.js quiz-stats.test.js service-worker-update.test.js",
+    "test": "node --test daily-verse.test.js global-alerts.test.js install-flow.test.js leader-auth.test.js notification-flow.test.js profile-accent.test.js quiz-feedback.test.js quiz-stats.test.js service-worker-update.test.js testimonials.test.js",
     "build": "node build-mobile.js"
   },
   "dependencies": {}

@@ -7,8 +7,12 @@ const STORAGE_KEYS = {
     activePlayer: "mjc-active-player",
     members: "mjc-members",
     globalAlerts: "mjc-global-alerts",
-    accentColor: "mjc-accent-color"
+    accentColor: "mjc-accent-color",
+    prayerNotificationsEnabled: "mjc-prayer-notifications-enabled",
+    firedPrayerNotifications: "mjc-fired-prayer-notifications",
+    notificationBadgeCount: "mjc-notification-badge-count"
 };
+const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/LVWiGtC6jXFJNIGUs4fxtk";
 const ACCENT_COLORS = ["green", "blue", "violet", "amber", "rose"];
 const ACCENT_COLOR_NAMES = {
     green: "Vert forêt",
@@ -44,7 +48,7 @@ if (!window.mjcDesktop) {
         syncAlarms: () => {},
         syncWeeklyReport: () => {},
         openWhatsAppGroup: async () => {
-            window.location.assign("https://chat.whatsapp.com/LVWiGtC6jXFJNIGUs4fxtk");
+            window.location.assign(WHATSAPP_GROUP_URL);
             return true;
         }
     };
@@ -133,6 +137,8 @@ let leaderSession = null;
 let sharedMembers = [];
 let sharedGlobalAlerts = [];
 let cloudSyncWarningShown = false;
+let prayerNotificationTimer = null;
+let notificationAudioContext = null;
 
 async function ensureProfileAccount() {
     let remoteMember = null;
@@ -482,7 +488,11 @@ function renderGlobalAlerts() {
     document.querySelector("#global-alert-list").innerHTML = alerts.length
         ? alerts.map((alert) => `
             <article class="global-alert-row">
-                <div><strong>${escapeHtml(alert.title)}</strong><small>${escapeHtml(alert.time)} · ${escapeHtml(alarmDaysText(alert.days))}</small></div>
+                <div>
+                    <strong>${escapeHtml(alert.title)}</strong>
+                    <small>${escapeHtml(alert.time)} · ${escapeHtml(alarmDaysText(alert.days))}</small>
+                    ${renderWhatsAppGroupLink()}
+                </div>
                 <button type="button" data-delete-global-alert="${escapeHtml(alert.id)}">Supprimer</button>
             </article>
         `).join("")
@@ -680,6 +690,7 @@ function setAdminTab(tabName) {
     document.querySelectorAll("[data-admin-panel]").forEach((panel) => {
         panel.classList.toggle("active", panel.dataset.adminPanel === tabName);
     });
+    if (tabName === "testimonials") void loadPendingTestimonials();
 }
 
 function readStorage(key, fallback) {
@@ -863,6 +874,7 @@ function saveAccentColor(event) {
         const preferences = currentAccount?.settings || {};
         document.documentElement.dataset.theme = preferences.theme || "light";
         document.documentElement.lang = currentAccount?.language || "fr";
+        renderPrayerNotificationStatus();
     }
 
     function drawAvatarPreview() {
@@ -965,6 +977,10 @@ function escapeHtml(value) {
     const element = document.createElement("div");
     element.textContent = String(value ?? "");
     return element.innerHTML;
+}
+
+function renderWhatsAppGroupLink() {
+    return `<a class="global-group-link" href="${escapeHtml(WHATSAPP_GROUP_URL)}" target="_blank" rel="noopener noreferrer">Rejoindre le groupe WhatsApp</a>`;
 }
 
 function showToast(message) {
@@ -1264,6 +1280,7 @@ function renderAlarms() {
                 <div class="alarm-info">
                     <strong>${escapeHtml(alarm.title)}</strong>
                     <span>${alarm.global ? "Alerte globale · " : ""}${escapeHtml(alarmDaysText(alarm.days))}</span>
+                    ${alarm.global ? renderWhatsAppGroupLink() : ""}
                 </div>
                 ${alarm.global ? '<b class="global-badge">Tous</b>' : `
                     <label class="switch" aria-label="Activer ou désactiver ${escapeHtml(alarm.title)}">
@@ -1609,7 +1626,7 @@ function showView(viewName) {
     });
     document.querySelector("#nav-more-button").classList.toggle(
         "active",
-        ["prieres", "favoris", "profile"].includes(viewName)
+        ["prieres", "favoris", "temoignages", "profile"].includes(viewName)
     );
     const titles = {
         accueil: "Bonjour",
@@ -1618,10 +1635,181 @@ function showView(viewName) {
         quiz: "Quiz biblique",
         prieres: "Mes prières",
         favoris: "Mes favoris",
+        temoignages: "Témoignages",
         profile: "Mon profil",
         admin: "Administration"
     };
     document.querySelector("#page-title").textContent = titles[viewName] || "MJC";
+    if (viewName === "temoignages") void loadTestimonials();
+}
+
+function testimonialDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(date);
+}
+
+function renderPublishedTestimonials(testimonials) {
+    const list = document.querySelector("#testimonial-list");
+    const published = testimonials
+        .filter((item) => item.status === "approved")
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    list.innerHTML = published.length
+        ? published.map((item) => `
+            <article class="testimonial-card">
+                <blockquote>${escapeHtml(item.content)}</blockquote>
+                <footer>
+                    <span><strong>@${escapeHtml(item.username || "membre")}</strong>${item.createdAt ? ` · ${escapeHtml(testimonialDate(item.createdAt))}` : ""}</span>
+                    ${item.authorUid === window.mjcCloud.getUid()
+                        ? `<button type="button" data-delete-my-testimonial="${escapeHtml(item.id)}">Supprimer</button>`
+                        : ""}
+                </footer>
+            </article>
+        `).join("")
+        : '<p class="empty">Aucun témoignage publié pour le moment.</p>';
+}
+
+function renderMyTestimonials(testimonials) {
+    const list = document.querySelector("#my-testimonial-list");
+    const statusLabels = {
+        pending: "En attente de validation",
+        approved: "Publié",
+        rejected: "Non publié"
+    };
+    list.innerHTML = testimonials.length
+        ? testimonials.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map((item) => `
+            <article class="testimonial-submission">
+                <p>${escapeHtml(item.content)}</p>
+                <footer>
+                    <span>${escapeHtml(statusLabels[item.status] || "Statut inconnu")}</span>
+                    <button type="button" data-delete-my-testimonial="${escapeHtml(item.id)}">Supprimer</button>
+                </footer>
+            </article>
+        `).join("")
+        : '<p class="empty">Tu n’as pas encore envoyé de témoignage.</p>';
+}
+
+async function loadTestimonials() {
+    const list = document.querySelector("#testimonial-list");
+    const submissions = document.querySelector("#my-testimonial-list");
+    if (!window.mjcCloud?.configured) {
+        list.innerHTML = '<p class="empty">La connexion est nécessaire pour consulter les témoignages.</p>';
+        submissions.innerHTML = '<p class="empty">La connexion est nécessaire pour consulter tes partages.</p>';
+        return;
+    }
+
+    list.innerHTML = '<p class="empty">Chargement des témoignages...</p>';
+    submissions.innerHTML = "";
+    try {
+        const [published, mine] = await Promise.all([
+            window.mjcCloud.listPublishedTestimonials(),
+            window.mjcCloud.listMyTestimonialSubmissions()
+        ]);
+        renderPublishedTestimonials(published);
+        renderMyTestimonials(mine);
+    } catch (error) {
+        console.error("Impossible de charger les témoignages :", error);
+        list.innerHTML = `<p class="empty">Chargement impossible : ${escapeHtml(error.message)}</p>`;
+        submissions.innerHTML = '<p class="empty">Impossible de charger tes partages.</p>';
+    }
+}
+
+async function submitTestimonial(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.querySelector("#testimonial-form-status");
+    const content = form.elements.content.value.trim();
+    if (content.length < 20) {
+        status.textContent = "Le témoignage doit contenir au moins 20 caractères.";
+        return;
+    }
+    if (!form.elements.publicConsent.checked) {
+        status.textContent = "Confirme que tu acceptes la publication de ton témoignage.";
+        return;
+    }
+    if (!window.mjcCloud?.configured || !currentAccount?.username) {
+        status.textContent = "Connecte-toi à Internet et vérifie ton profil avant l’envoi.";
+        return;
+    }
+
+    const submitButton = form.querySelector("button[type='submit']");
+    submitButton.disabled = true;
+    status.textContent = "Envoi pour validation...";
+    try {
+        await window.mjcCloud.submitTestimonial(content, currentAccount.username);
+        form.reset();
+        status.textContent = "Témoignage envoyé. Il sera visible après validation par un Leader.";
+        await loadTestimonials();
+    } catch (error) {
+        console.error("Impossible d’envoyer le témoignage :", error);
+        status.textContent = `Envoi impossible : ${error.message}`;
+    } finally {
+        submitButton.disabled = false;
+    }
+}
+
+async function loadPendingTestimonials() {
+    const list = document.querySelector("#admin-testimonial-queue");
+    const status = document.querySelector("#admin-testimonial-status");
+    if (!window.mjcCloud?.configured) {
+        status.textContent = "La connexion Firebase est nécessaire pour modérer les témoignages.";
+        list.innerHTML = "";
+        return;
+    }
+    status.textContent = "Chargement...";
+    try {
+        const submissions = await window.mjcCloud.listTestimonialSubmissions();
+        const pending = submissions.filter((item) => item.status === "pending");
+        list.innerHTML = pending.length
+            ? pending.map((item) => `
+                <article class="testimonial-card">
+                    <blockquote>${escapeHtml(item.content)}</blockquote>
+                    <footer>
+                        <span><strong>@${escapeHtml(item.username || "membre")}</strong>${item.createdAt ? ` · ${escapeHtml(testimonialDate(item.createdAt))}` : ""}</span>
+                        <span class="testimonial-review-actions">
+                            <button class="button button-primary" type="button" data-testimonial-review="approve" data-testimonial-id="${escapeHtml(item.id)}">Publier</button>
+                            <button class="button button-danger" type="button" data-testimonial-review="reject" data-testimonial-id="${escapeHtml(item.id)}">Refuser</button>
+                        </span>
+                    </footer>
+                </article>
+            `).join("")
+            : '<p class="empty">Aucun témoignage en attente.</p>';
+        status.textContent = `${pending.length} témoignage${pending.length === 1 ? "" : "s"} à valider.`;
+    } catch (error) {
+        console.error("Impossible de charger les témoignages à modérer :", error);
+        status.textContent = `Chargement impossible : ${error.message}`;
+        list.innerHTML = "";
+    }
+}
+
+async function handleTestimonialReview(event) {
+    const button = event.target.closest("[data-testimonial-review]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+        const action = button.dataset.testimonialReview;
+        await window.mjcCloud.moderateTestimonial(button.dataset.testimonialId, action);
+        await loadPendingTestimonials();
+        if (action === "approve") await loadTestimonials();
+        showToast(action === "approve" ? "Témoignage publié." : "Témoignage refusé.");
+    } catch (error) {
+        console.error("Impossible de modérer le témoignage :", error);
+        document.querySelector("#admin-testimonial-status").textContent =
+            `Action impossible : ${error.message}`;
+        button.disabled = false;
+    }
+}
+
+async function deleteMyTestimonial(testimonialId) {
+    try {
+        await window.mjcCloud.deleteMyTestimonial(testimonialId);
+        await loadTestimonials();
+        showToast("Témoignage supprimé.");
+    } catch (error) {
+        console.error("Impossible de supprimer le témoignage :", error);
+        document.querySelector("#testimonial-form-status").textContent =
+            `Suppression impossible : ${error.message}`;
+    }
 }
 
 function closeNavigationMoreMenu() {
@@ -2037,6 +2225,14 @@ document.querySelector("#admin-member-search").addEventListener("input", (event)
     renderAdminMembers(event.target.value);
 });
 document.querySelector("#global-alert-form").addEventListener("submit", createGlobalAlert);
+document.querySelector("#testimonial-form").addEventListener("submit", submitTestimonial);
+document.querySelector("#testimonial-refresh").addEventListener("click", () => void loadTestimonials());
+document.querySelector("#view-temoignages").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-delete-my-testimonial]");
+    if (button) void deleteMyTestimonial(button.dataset.deleteMyTestimonial);
+});
+document.querySelector("#admin-testimonial-refresh").addEventListener("click", () => void loadPendingTestimonials());
+document.querySelector("#admin-testimonial-queue").addEventListener("click", handleTestimonialReview);
 document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
     tab.addEventListener("click", () => setAdminTab(tab.dataset.adminTab));
 });
@@ -2044,6 +2240,8 @@ document.querySelectorAll("[data-admin-tab]").forEach((tab) => {
 document.querySelector("#alarm-time").value = "07:00";
 
 const installAppButton = document.querySelector("#install-app-button");
+const prayerNotificationButton = document.querySelector("#prayer-notification-toggle");
+const prayerNotificationStatus = document.querySelector("#prayer-notification-status");
 let deferredInstallPrompt = null;
 const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -2052,6 +2250,179 @@ const isSafariBrowser = /safari/i.test(navigator.userAgent) &&
     !/(crios|fxios|edgios|opios)/i.test(navigator.userAgent);
 const isStandaloneApp = window.matchMedia("(display-mode: standalone)").matches ||
     navigator.standalone === true;
+
+function renderPrayerNotificationStatus() {
+    const enabled = readStorage(STORAGE_KEYS.prayerNotificationsEnabled, false);
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        prayerNotificationStatus.textContent = "Les notifications système ne sont pas disponibles dans ce navigateur.";
+    } else if (Notification.permission === "denied") {
+        prayerNotificationStatus.textContent = "Les notifications sont bloquées. Autorise-les dans les réglages du navigateur.";
+    } else if (isIosDevice && !isStandaloneApp) {
+        prayerNotificationStatus.textContent = "Sur iPhone, ajoute d’abord MJC à l’écran d’accueil depuis Safari.";
+    } else if (enabled && currentAccount?.settings?.notifyPrayers === false) {
+        prayerNotificationStatus.textContent = "Active aussi « Notifications de prière » dans les préférences du profil.";
+    } else if (enabled) {
+        prayerNotificationStatus.textContent = "Rappels activés sur cet appareil. Laisse MJC ouverte pour qu’ils soient vérifiés.";
+    } else {
+        prayerNotificationStatus.textContent = "Autorise les notifications pour recevoir les rappels quand MJC est ouverte.";
+    }
+    prayerNotificationButton.textContent = enabled ? "Désactiver les rappels" : "Activer les rappels";
+}
+
+function prepareNotificationAudio() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    try {
+        if (!notificationAudioContext) notificationAudioContext = new AudioContextConstructor();
+        if (notificationAudioContext.state === "suspended") {
+            notificationAudioContext.resume().catch((error) => {
+                console.warn("Le son des rappels n’a pas pu être activé :", error);
+            });
+        }
+    } catch (error) {
+        console.warn("Le son des rappels n’est pas disponible :", error);
+    }
+}
+
+function playPrayerNotificationSound() {
+    if (!notificationAudioContext) return;
+    const play = () => {
+        const oscillator = notificationAudioContext.createOscillator();
+        const gain = notificationAudioContext.createGain();
+        const startAt = notificationAudioContext.currentTime;
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(740, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.12, startAt + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.36);
+        oscillator.connect(gain);
+        gain.connect(notificationAudioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.37);
+    };
+
+    if (notificationAudioContext.state === "running") {
+        play();
+    } else {
+        notificationAudioContext.resume().then(play).catch((error) => {
+            console.warn("Le son du rappel a été bloqué par le navigateur :", error);
+        });
+    }
+}
+
+function clearPrayerNotificationBadge() {
+    writeStorage(STORAGE_KEYS.notificationBadgeCount, 0);
+    if (typeof navigator.clearAppBadge === "function") {
+        navigator.clearAppBadge().catch((error) => {
+            console.error("Impossible d’effacer le badge de notification :", error);
+        });
+    }
+}
+
+function incrementPrayerNotificationBadge() {
+    const currentCount = Number(readStorage(STORAGE_KEYS.notificationBadgeCount, 0));
+    const nextCount = Number.isSafeInteger(currentCount) && currentCount >= 0 ? currentCount + 1 : 1;
+    writeStorage(STORAGE_KEYS.notificationBadgeCount, nextCount);
+    if (typeof navigator.setAppBadge === "function") {
+        navigator.setAppBadge(nextCount).catch((error) => {
+            console.error("Impossible d’afficher le badge de notification :", error);
+        });
+    }
+}
+
+function prayerNotificationsEnabled() {
+    return readStorage(STORAGE_KEYS.prayerNotificationsEnabled, false) &&
+        "Notification" in window &&
+        Notification.permission === "granted" &&
+        currentAccount?.settings?.notifyPrayers !== false;
+}
+
+async function showPrayerNotification(alarm, occurrenceKey) {
+    try {
+        const registration = await navigator.serviceWorker.ready;
+        const icon = new URL("./pwa-icon-192.png", window.location.href).href;
+        await registration.showNotification("Temps de prière", {
+            body: alarm.title || "C’est l’heure de ton moment de prière.",
+            icon,
+            badge: icon,
+            tag: `mjc-prayer-${alarm.id}-${occurrenceKey}`,
+            renotify: true,
+            silent: false,
+            data: { url: new URL("./", window.location.href).href }
+        });
+        incrementPrayerNotificationBadge();
+        playPrayerNotificationSound();
+        showToast(alarm.title ? `Rappel : ${alarm.title}` : "C’est l’heure de ton moment de prière.");
+    } catch (error) {
+        console.error("Impossible d’afficher le rappel de prière :", error);
+        prayerNotificationStatus.textContent = `Impossible d’afficher le rappel : ${error.message}`;
+    }
+}
+
+function checkPrayerNotifications() {
+    if (!prayerNotificationsEnabled()) return;
+    const now = new Date();
+    const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    const timeKey = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const occurrenceKey = `${dateKey}-${timeKey}`;
+    const fired = new Set(readStorage(STORAGE_KEYS.firedPrayerNotifications, []));
+    let updated = false;
+
+    getVisibleAlarms().forEach((alarm) => {
+        if (!alarm.enabled || alarm.time !== timeKey || !Array.isArray(alarm.days) || !alarm.days.includes(now.getDay())) return;
+        const key = `${alarm.id}-${occurrenceKey}`;
+        if (fired.has(key)) return;
+        fired.add(key);
+        updated = true;
+        void showPrayerNotification(alarm, occurrenceKey);
+    });
+
+    if (updated) {
+        writeStorage(STORAGE_KEYS.firedPrayerNotifications, [...fired].slice(-200));
+    }
+}
+
+async function togglePrayerNotifications() {
+    if (readStorage(STORAGE_KEYS.prayerNotificationsEnabled, false)) {
+        writeStorage(STORAGE_KEYS.prayerNotificationsEnabled, false);
+        clearPrayerNotificationBadge();
+        renderPrayerNotificationStatus();
+        showToast("Rappels désactivés sur cet appareil.");
+        return;
+    }
+
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        renderPrayerNotificationStatus();
+        return;
+    }
+
+    try {
+        const permissionRequest = Notification.requestPermission();
+        prepareNotificationAudio();
+        const permission = await permissionRequest;
+        if (permission !== "granted") {
+            renderPrayerNotificationStatus();
+            return;
+        }
+        await navigator.serviceWorker.ready;
+        writeStorage(STORAGE_KEYS.prayerNotificationsEnabled, true);
+        renderPrayerNotificationStatus();
+        showToast("Rappels activés sur cet appareil.");
+    } catch (error) {
+        console.error("Impossible d’activer les notifications de prière :", error);
+        prayerNotificationStatus.textContent = `Activation impossible : ${error.message}`;
+    }
+}
+
+prayerNotificationButton.addEventListener("click", togglePrayerNotifications);
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data?.type === "mjc-notification-opened") clearPrayerNotificationBadge();
+    });
+}
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") clearPrayerNotificationBadge();
+});
 
 if (!isStandaloneApp) {
     installAppButton.hidden = false;
@@ -2175,10 +2546,14 @@ async function initializeApp() {
     renderFavorites();
     renderPrayers();
     renderAlarms();
+    renderPrayerNotificationStatus();
+    clearPrayerNotificationBadge();
     renderQuizPlayers();
     renderLeaderboard();
     updateClock();
     setInterval(updateClock, 1000);
+    checkPrayerNotifications();
+    prayerNotificationTimer = setInterval(checkPrayerNotifications, 15000);
     window.mjcDesktop?.syncAlarms(getVisibleAlarms());
     loadBible();
     if (googleRedirectResult?.status === "signed-in") {
