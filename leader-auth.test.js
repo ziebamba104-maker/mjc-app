@@ -24,12 +24,24 @@ test("l’accès Leader ne propose que la connexion Google", () => {
     assert.doesNotMatch(main, /leader:login|leader:get-session|verifyLeaderCredentials/);
 });
 
-test("le retour Google ouvre directement le tableau Leader", () => {
+test("la connexion Google ouvre le tableau Leader immédiatement", () => {
     const app = readSource("app.js");
     const firebase = readSource("firebase-client.js");
 
-    assert.match(firebase, /signInWithRedirect\(auth, provider\)/);
+    assert.match(firebase, /signInWithPopup\(auth, provider\)/);
     assert.match(firebase, /saveLeaderAuth\(result\.user, email\)/);
-    assert.match(app, /googleRedirectResult\?\.status === "signed-in"[\s\S]*?await completeLeaderLogin\(status\)/);
+    assert.match(firebase, /"ziebamba104@gmail\.com"/);
+    assert.match(firebase, /"mouvementdesjeunesenchristmjc@gmail\.com"/);
+    assert.match(app, /result\?\.status === "signed-in"[\s\S]*?await completeLeaderLogin\(status\)/);
+    assert.match(app, /result\?\.status === "unauthorized"[\s\S]*?Ce compte Google n’est pas autorisé/);
     assert.match(app, /showView\("admin"\)/);
+});
+
+test("le choix d’avatar attend le profil et conserve un avatar local non synchronisé", () => {
+    const app = readSource("app.js");
+
+    assert.match(app, /let appInitialization = Promise\.resolve\(\)/);
+    assert.match(app, /localAvatarUpdatedAt > remoteAvatarUpdatedAt/);
+    assert.match(app, /await appInitialization;[\s\S]{0,120}if \(!currentAccount\)/);
+    assert.match(app, /withUpdatedAvatar\(currentAccount, createIconAvatar/);
 });

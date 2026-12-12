@@ -54,6 +54,10 @@ function createIconAvatar(iconName) {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+function withUpdatedAvatar(account, avatar) {
+    return { ...account, avatar, avatarUpdatedAt: Date.now() };
+}
+
 const dailyVerses = [
     { text: "Je puis tout par celui qui me fortifie.", reference: "Philippiens 4:13", topic: "Force" },
     { text: "L'Éternel est mon berger : je ne manquerai de rien.", reference: "Psaumes 23:1", topic: "Foi" },
@@ -115,6 +119,7 @@ let profileEditing = false;
 let profileOriginalAccount = null;
 let avatarSourceImage = null;
 let appInitialized = false;
+let appInitialization = Promise.resolve();
 let leaderSession = null;
 let sharedMembers = [];
 let sharedGlobalAlerts = [];
@@ -130,7 +135,22 @@ async function ensureProfileAccount() {
             showToast("Synchronisation indisponible : profil local conservé.");
         }
     }
-    let account = remoteMember?.profile || await window.mjcDesktop.getProfileAccount();
+    const localAccount = await window.mjcDesktop.getProfileAccount();
+    const remoteProfile = remoteMember?.profile;
+    let account = remoteProfile || localAccount;
+    if (remoteProfile && localAccount) {
+        const remoteAvatarUpdatedAt = Number(remoteProfile.avatarUpdatedAt || 0);
+        const localAvatarUpdatedAt = Number(localAccount.avatarUpdatedAt || 0);
+        const localAvatarIsNewer = localAvatarUpdatedAt > remoteAvatarUpdatedAt ||
+            (!localAvatarUpdatedAt && !remoteAvatarUpdatedAt && localAccount.avatar && !remoteProfile.avatar);
+        if (localAvatarIsNewer) {
+            account = {
+                ...remoteProfile,
+                avatar: localAccount.avatar,
+                avatarUpdatedAt: localAvatarUpdatedAt || Date.now()
+            };
+        }
+    }
     if (!account) {
         account = {
             id: crypto.randomUUID ? crypto.randomUUID() : `profile-${Date.now()}`,
@@ -521,10 +541,16 @@ async function handleLeaderGoogleLogin(event) {
         return;
     }
     button.disabled = true;
+    status.textContent = "Connexion Google en cours…";
     try {
-        const started = await window.mjcCloud.leaderGoogleLogin();
-        if (!started) status.textContent = "La redirection Google n’a pas pu démarrer. Réessaie.";
-        else status.textContent = "Ouverture de Google pour choisir le compte Leader…";
+        const result = await window.mjcCloud.leaderGoogleLogin();
+        if (result?.status === "signed-in") {
+            await completeLeaderLogin(status);
+        } else if (result?.status === "unauthorized") {
+            status.textContent = "Ce compte Google n’est pas autorisé pour l’accès Leader.";
+        } else {
+            status.textContent = "La connexion Google n’a pas pu démarrer. Réessaie.";
+        }
     } catch (error) {
         status.textContent = getLeaderGoogleErrorMessage(error);
     } finally {
@@ -819,9 +845,11 @@ function readStorage(key, fallback) {
     }
 
     async function saveAvatar() {
+        await appInitialization;
+        if (!currentAccount) return;
         const canvas = document.querySelector("#avatar-canvas");
         const avatar = canvas.toDataURL("image/jpeg", 0.88);
-        const updatedAccount = { ...currentAccount, avatar };
+        const updatedAccount = withUpdatedAvatar(currentAccount, avatar);
         await window.mjcDesktop.updateProfileAccount(updatedAccount);
         currentAccount = updatedAccount;
         document.querySelector("#avatar-editor").hidden = true;
@@ -830,7 +858,9 @@ function readStorage(key, fallback) {
     }
 
     async function removeAvatar() {
-        const updatedAccount = { ...currentAccount, avatar: "" };
+        await appInitialization;
+        if (!currentAccount) return;
+        const updatedAccount = withUpdatedAvatar(currentAccount, "");
         await window.mjcDesktop.updateProfileAccount(updatedAccount);
         currentAccount = updatedAccount;
         document.querySelector("#avatar-editor").hidden = true;
@@ -1849,7 +1879,12 @@ document.querySelector("#avatar-icons-close").addEventListener("click", () => {
 });
 document.querySelectorAll("[data-avatar-icon]").forEach((button) => {
     button.addEventListener("click", async () => {
-        const updatedAccount = { ...currentAccount, avatar: createIconAvatar(button.dataset.avatarIcon) };
+        await appInitialization;
+        if (!currentAccount) {
+            showToast("Le profil n’est pas encore chargé. Réessaie.");
+            return;
+        }
+        const updatedAccount = withUpdatedAvatar(currentAccount, createIconAvatar(button.dataset.avatarIcon));
         await window.mjcDesktop.updateProfileAccount(updatedAccount);
         currentAccount = updatedAccount;
         syncCurrentMember();
@@ -2053,4 +2088,4 @@ async function initializeApp() {
     }
 }
 
-initializeApp();
+appInitialization = initializeApp();

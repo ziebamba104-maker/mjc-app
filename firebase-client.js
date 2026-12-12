@@ -219,24 +219,25 @@
         localStorage.setItem(leaderStorageKey, JSON.stringify(authData));
     }
 
-    async function beginGoogleRedirect() {
-        if (!configured) return false;
+    async function beginGooglePopup() {
+        if (!configured) return null;
         const { auth, authSdk } = await loadGoogleAuthClient();
         const provider = new authSdk.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: "select_account" });
         localStorage.removeItem(leaderStorageKey);
-        sessionStorage.setItem(leaderGoogleRedirectKey, "true");
-        try {
-            await authSdk.signInWithRedirect(auth, provider);
-            return true;
-        } catch (error) {
-            sessionStorage.removeItem(leaderGoogleRedirectKey);
-            throw error;
+        const result = await authSdk.signInWithPopup(auth, provider);
+        const email = String(result.user.email || "").trim().toLowerCase();
+        if (!leaderEmails.has(email) || !result.user.emailVerified) {
+            localStorage.removeItem(leaderStorageKey);
+            await authSdk.signOut(auth);
+            return { status: "unauthorized" };
         }
+        await saveLeaderAuth(result.user, email);
+        return { status: "signed-in" };
     }
 
     async function leaderGoogleLogin() {
-        return beginGoogleRedirect();
+        return beginGooglePopup();
     }
 
     async function completeLeaderGoogleRedirect() {
