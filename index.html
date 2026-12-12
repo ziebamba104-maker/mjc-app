@@ -563,7 +563,33 @@
     <script>
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", () => {
-                navigator.serviceWorker.register("./sw.js").catch(() => {});
+                let hadController = Boolean(navigator.serviceWorker.controller);
+                navigator.serviceWorker.addEventListener("controllerchange", () => {
+                    if (!hadController) {
+                        hadController = true;
+                        return;
+                    }
+                    window.location.reload();
+                });
+
+                navigator.serviceWorker.register("./sw.js")
+                    .then((registration) => {
+                        const updateCheckIntervalMs = 10 * 60 * 1000;
+                        const checkForUpdates = () => {
+                            if (document.visibilityState !== "visible") return;
+                            registration.update().catch((error) => {
+                                console.error("Impossible de vérifier les mises à jour de MJC :", error);
+                            });
+                        };
+
+                        window.setInterval(checkForUpdates, updateCheckIntervalMs);
+                        document.addEventListener("visibilitychange", () => {
+                            if (document.visibilityState === "visible") checkForUpdates();
+                        });
+                    })
+                    .catch((error) => {
+                        console.error("Impossible d’enregistrer le service worker de MJC :", error);
+                    });
             });
         }
     </script>
