@@ -8,6 +8,8 @@ const files = [
   "download.html",
   "styles.css",
   "app.js",
+  "quiz-feedback.js",
+  "quiz-stats.js",
   "app-config.js",
   "firebase-client.js",
   "bible-fr.json",

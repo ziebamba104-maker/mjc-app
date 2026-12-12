@@ -212,6 +212,7 @@
                             <p class="eyebrow">Session terminée</p>
                             <h3 id="quiz-result-title">Bravo !</h3>
                             <strong id="quiz-result-score">0 points</strong>
+                            <p id="quiz-result-character" class="quiz-result-character"></p>
                             <p id="quiz-result-message"></p>
                         </div>
                     </section>
@@ -359,6 +360,38 @@
                         </div>
                     </section>
                 </form>
+
+                <section class="panel profile-section accent-color-panel">
+                    <p class="eyebrow">Apparence</p>
+                    <h3>Couleur principale</h3>
+                    <fieldset id="accent-color-options" class="accent-picker">
+                        <legend>Choisis la couleur de l’application</legend>
+                        <div class="accent-options">
+                            <label class="accent-choice" data-accent="green">
+                                <input type="radio" name="accentColor" value="green">
+                                <span class="accent-swatch" aria-hidden="true"></span><span>Vert forêt</span>
+                            </label>
+                            <label class="accent-choice" data-accent="blue">
+                                <input type="radio" name="accentColor" value="blue">
+                                <span class="accent-swatch" aria-hidden="true"></span><span>Bleu océan</span>
+                            </label>
+                            <label class="accent-choice" data-accent="violet">
+                                <input type="radio" name="accentColor" value="violet">
+                                <span class="accent-swatch" aria-hidden="true"></span><span>Violet</span>
+                            </label>
+                            <label class="accent-choice" data-accent="amber">
+                                <input type="radio" name="accentColor" value="amber">
+                                <span class="accent-swatch" aria-hidden="true"></span><span>Ambre</span>
+                            </label>
+                            <label class="accent-choice" data-accent="rose">
+                                <input type="radio" name="accentColor" value="rose">
+                                <span class="accent-swatch" aria-hidden="true"></span><span>Rose</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <p id="accent-color-status" class="form-status" role="status" aria-live="polite"></p>
+                    <p class="accent-color-help">Le changement s’applique immédiatement.</p>
+                </section>
 
                 <div class="profile-grid">
                     <section class="panel profile-section support-section">
@@ -514,6 +547,8 @@
         </div>
     </div>
     <script src="firebase-client.js"></script>
+    <script src="quiz-feedback.js"></script>
+    <script src="quiz-stats.js"></script>
     <script src="app.js"></script>
     <script>
         if ("serviceWorker" in navigator) {

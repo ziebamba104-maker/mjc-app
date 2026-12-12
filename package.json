@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "test": "node --test leader-auth.test.js",
+    "test": "node --test leader-auth.test.js profile-accent.test.js quiz-feedback.test.js quiz-stats.test.js",
     "build": "node build-mobile.js"
   },
   "dependencies": {}

@@ -1,9 +1,11 @@
-const CACHE = "mjc-mobile-v10";
+const CACHE = "mjc-mobile-v11";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./quiz-feedback.js",
+  "./quiz-stats.js",
   "./app-config.js",
   "./firebase-client.js",
   "./bible-fr.json",

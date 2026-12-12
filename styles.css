@@ -1,8 +1,11 @@
 :root {
     --night: #071a16;
     --night-soft: #0d2b23;
-    --green: #16815b;
+    --green: #126f4e;
+    --green-action: #16815b;
+    --on-green: #fff;
     --green-pale: #dceee7;
+    --highlight: #fffaf0;
     --gold: #e0ae48;
     --gold-soft: #f5deb0;
     --cream: #f7f4ed;
@@ -10,6 +13,7 @@
     --ink: #17251f;
     --muted: #65736c;
     --line: #dde4df;
+    --track: #e9eeeb;
     --shadow: 0 18px 45px rgba(6, 31, 24, 0.09);
 }
 :root[data-theme="dark"] {
@@ -18,8 +22,63 @@
     --ink: #edf5f1;
     --muted: #a9bbb3;
     --line: #29443a;
+    --green: #68d7a7;
+    --green-action: #176f50;
+    --on-green: #fff;
     --green-pale: #183a2e;
+    --highlight: #1b3028;
+    --track: #29443a;
     --shadow: 0 18px 45px rgba(0, 0, 0, 0.25);
+}
+:root[data-accent="green"] {
+    --green: #126f4e;
+    --green-action: #16815b;
+    --green-pale: #dceee7;
+}
+:root[data-theme="dark"][data-accent="green"] {
+    --green: #68d7a7;
+    --green-action: #176f50;
+    --green-pale: #183a2e;
+}
+:root[data-accent="blue"] {
+    --green: #1768a3;
+    --green-action: #1768a3;
+    --green-pale: #e4f0fa;
+}
+:root[data-theme="dark"][data-accent="blue"] {
+    --green: #85c7ff;
+    --green-action: #245b8e;
+    --green-pale: #1b3249;
+}
+:root[data-accent="violet"] {
+    --green: #6941a5;
+    --green-action: #6941a5;
+    --green-pale: #eee7f8;
+}
+:root[data-theme="dark"][data-accent="violet"] {
+    --green: #c5a5ff;
+    --green-action: #5e438e;
+    --green-pale: #302442;
+}
+:root[data-accent="amber"] {
+    --green: #825400;
+    --green-action: #825400;
+    --green-pale: #f7eedc;
+}
+:root[data-theme="dark"][data-accent="amber"] {
+    --green: #ffd27a;
+    --green-action: #725016;
+    --green-pale: #3c3019;
+}
+:root[data-accent="rose"] {
+    --green: #a33b62;
+    --green-action: #a33b62;
+    --green-pale: #f8e7ed;
+}
+:root[data-theme="dark"][data-accent="rose"] {
+    --green: #ff9fbd;
+    --green-action: #873b58;
+    --green-pale: #3a202c;
 }
 
 * { box-sizing: border-box; }
@@ -202,8 +261,8 @@ main {
     place-items: center;
     border: 2px solid var(--gold);
     border-radius: 50%;
-    color: var(--white);
-    background: var(--green);
+    color: var(--on-green);
+    background: var(--green-action);
     font-weight: 900;
 }
 .profile-shortcut img {
@@ -223,7 +282,7 @@ main {
     border-radius: 9px;
     font-weight: 800;
 }
-.button-primary { color: var(--white); background: var(--green); }
+.button-primary { color: var(--on-green); background: var(--green-action); }
 .button-gold { color: var(--night); background: var(--gold); }
 
 .view { display: none; padding-top: 32px; }
@@ -376,7 +435,7 @@ main {
     border: 1px solid var(--line);
     border-radius: 9px;
     color: var(--ink);
-    background: #fbfcfb;
+    background: var(--white);
 }
 .form-panel textarea { resize: vertical; }
 .form-panel fieldset { margin: 0; padding: 0; border: 0; }
@@ -393,7 +452,7 @@ main {
     color: var(--muted);
     font-size: 0.72rem;
 }
-.day-options input:checked + span { border-color: var(--green); color: var(--white); background: var(--green); }
+.day-options input:checked + span { border-color: var(--green-action); color: var(--on-green); background: var(--green-action); }
 .form-panel .button { width: 100%; margin-top: 20px; }
 .form-status { min-height: 21px; margin: 10px 0 0; color: var(--green); font-size: 0.78rem; }
 .calendar-panel { min-width: 0; }
@@ -410,9 +469,9 @@ main {
     padding: 12px 9px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: #fbfcfb;
+    background: var(--white);
 }
-.week-calendar article.today { border-color: var(--gold); background: #fffaf0; }
+.week-calendar article.today { border-color: var(--gold); background: var(--highlight); }
 .week-calendar span, .week-calendar strong { display: block; text-align: center; }
 .week-calendar span { color: var(--muted); font-size: 0.72rem; }
 .week-calendar strong { margin: 4px 0 13px; font-size: 1.25rem; }
@@ -421,11 +480,11 @@ main {
     margin: 6px 0;
     padding: 6px;
     border-radius: 6px;
-    color: #0b4d37;
+    color: var(--green);
     background: var(--green-pale);
     font-size: 0.68rem;
 }
-.week-calendar small.free { color: #9aa59f; background: transparent; text-align: center; }
+.week-calendar small.free { color: var(--muted); background: transparent; text-align: center; }
 .alarm-list-panel { margin-top: 18px; }
 .count-badge {
     padding: 5px 11px;
@@ -466,7 +525,7 @@ main {
     content: "";
     transition: transform 0.2s;
 }
-.switch input:checked + span { background: var(--green); }
+.switch input:checked + span { background: var(--green-action); }
 .switch input:checked + span::after { transform: translateX(18px); }
 .delete-button {
     width: 32px;
@@ -486,7 +545,7 @@ main {
     background: var(--white);
     font-weight: 700;
 }
-.topic-tab.active { border-color: var(--green); color: var(--white); background: var(--green); }
+.topic-tab.active { border-color: var(--green-action); color: var(--on-green); background: var(--green-action); }
 .bible-toolbar {
     display: grid;
     grid-template-columns: 1fr 160px;
@@ -505,7 +564,7 @@ main {
     border: 1px solid var(--line);
     border-radius: 9px;
     color: var(--ink);
-    background: #fbfcfb;
+    background: var(--white);
 }
 .bible-search-row {
     display: grid;
@@ -625,7 +684,7 @@ main {
     border: 1px solid var(--line);
     border-radius: 9px;
     color: var(--ink);
-    background: #fbfcfb;
+    background: var(--white);
 }
 .inline-form {
     display: grid;
@@ -666,8 +725,8 @@ main {
     height: 48px;
     place-items: center;
     border-radius: 50%;
-    color: var(--white);
-    background: var(--green);
+    color: var(--on-green);
+    background: var(--green-action);
     font-weight: 900;
     object-fit: cover;
 }
@@ -730,6 +789,16 @@ main {
     font-family: Georgia, serif;
     font-size: 2.6rem;
 }
+.quiz-result-character {
+    margin: 14px 0 0;
+    color: var(--green);
+    font-weight: 800;
+}
+.quiz-result #quiz-result-message {
+    max-width: 520px;
+    margin: 8px auto 0;
+    line-height: 1.55;
+}
 .quiz-meta {
     display: flex;
     align-items: center;
@@ -746,7 +815,7 @@ main {
 .difficulty-badge {
     padding: 5px 10px;
     border-radius: 20px;
-    color: #07513a;
+    color: var(--green);
     background: var(--green-pale);
 }
 .difficulty-badge[data-level="difficile"],
@@ -759,14 +828,14 @@ main {
     margin: 13px 0 28px;
     overflow: hidden;
     border-radius: 10px;
-    background: #e9eeeb;
+    background: var(--track);
 }
 .timer-track span {
     display: block;
     width: 100%;
     height: 100%;
     border-radius: inherit;
-    background: var(--green);
+    background: var(--green-action);
     transition: width 1s linear;
 }
 #quiz-question {
@@ -791,7 +860,7 @@ main {
     border: 1px solid var(--line);
     border-radius: 11px;
     color: var(--ink);
-    background: #fbfcfb;
+    background: var(--white);
     font-weight: 700;
     text-align: left;
 }
@@ -811,8 +880,8 @@ main {
 }
 .quiz-options button.correct {
     border-color: var(--green);
-    color: #07513a;
-    background: #dff3e9;
+    color: var(--green);
+    background: var(--green-pale);
 }
 .quiz-options button.wrong {
     border-color: #b34b4b;
@@ -861,7 +930,7 @@ main {
 }
 .leaderboard-row.winner {
     border-color: var(--gold);
-    background: #fffaf0;
+    background: var(--highlight);
 }
 .leaderboard-row .rank {
     display: grid;
@@ -869,8 +938,8 @@ main {
     height: 34px;
     place-items: center;
     border-radius: 50%;
-    color: var(--white);
-    background: var(--green);
+    color: var(--on-green);
+    background: var(--green-action);
     font-weight: 900;
 }
 .leaderboard-row.winner .rank {
@@ -908,8 +977,8 @@ main {
     place-items: center;
     border: 3px solid var(--gold);
     border-radius: 50%;
-    color: var(--white);
-    background: var(--green);
+    color: var(--on-green);
+    background: var(--green-action);
     font-size: 2rem;
     font-weight: 900;
     object-fit: cover;
@@ -1030,6 +1099,71 @@ main {
     color: var(--muted);
     font-size: 0.78rem;
     font-weight: 800;
+}
+.accent-color-panel {
+    margin-top: 18px;
+}
+.accent-picker {
+    display: grid;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+}
+.accent-picker legend {
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+.accent-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+.accent-choice {
+    position: relative;
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    color: var(--ink);
+    background: var(--white);
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+.accent-choice input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+.accent-choice.is-selected {
+    border-color: var(--green);
+    background: var(--green-pale);
+}
+.accent-choice:focus-within {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+}
+.accent-swatch {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+}
+.accent-choice[data-accent="green"] .accent-swatch { background: #16815b; }
+.accent-choice[data-accent="blue"] .accent-swatch { background: #1768a3; }
+.accent-choice[data-accent="violet"] .accent-swatch { background: #6941a5; }
+.accent-choice[data-accent="amber"] .accent-swatch { background: #825400; }
+.accent-choice[data-accent="rose"] .accent-swatch { background: #a33b62; }
+.accent-color-help {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
 }
 .profile-fields .full-width {
     grid-column: 1 / -1;
@@ -1248,8 +1382,8 @@ main {
 }
 .admin-tabs button.active {
     border-color: var(--green);
-    color: var(--white);
-    background: var(--green);
+    color: var(--on-green);
+    background: var(--green-action);
 }
 .admin-tab-panel {
     display: none;
@@ -1304,8 +1438,8 @@ main {
     height: 36px;
     place-items: center;
     border-radius: 50%;
-    color: var(--white);
-    background: var(--green);
+    color: var(--on-green);
+    background: var(--green-action);
     font-weight: 900;
 }
 .admin-member-row strong,
@@ -1343,7 +1477,7 @@ main {
 }
 .global-alarm {
     border-color: rgba(224, 174, 72, 0.55);
-    background: #fffaf0;
+    background: var(--highlight);
 }
 .global-alert-row {
     display: flex;

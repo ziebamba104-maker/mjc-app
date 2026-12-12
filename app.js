@@ -6,7 +6,16 @@ const STORAGE_KEYS = {
     quizResults: "mjc-quiz-results",
     activePlayer: "mjc-active-player",
     members: "mjc-members",
-    globalAlerts: "mjc-global-alerts"
+    globalAlerts: "mjc-global-alerts",
+    accentColor: "mjc-accent-color"
+};
+const ACCENT_COLORS = ["green", "blue", "violet", "amber", "rose"];
+const ACCENT_COLOR_NAMES = {
+    green: "Vert forêt",
+    blue: "Bleu océan",
+    violet: "Violet",
+    amber: "Ambre",
+    rose: "Rose"
 };
 
 if (!window.mjcDesktop) {
@@ -485,9 +494,6 @@ async function restoreLeaderSession() {
         leaderSession = await getActiveLeaderSession();
     } catch (error) {
         console.error("Impossible de restaurer la session Leader :", error);
-        document.querySelector("#leader-login-dialog").hidden = false;
-        document.querySelector("#leader-login-status").textContent =
-            getLeaderGoogleErrorMessage(error);
         return;
     }
     if (leaderSession?.role === "leader") {
@@ -508,6 +514,27 @@ async function restoreLeaderSession() {
 
 async function getActiveLeaderSession() {
     return await window.mjcCloud?.getLeaderSession() || null;
+}
+
+async function openLeaderAccess() {
+    closeNavigationMoreMenu();
+    const dialog = document.querySelector("#leader-login-dialog");
+    const status = document.querySelector("#leader-login-status");
+    status.textContent = "";
+
+    try {
+        await appInitialization;
+        leaderSession = await getActiveLeaderSession();
+        if (leaderSession?.role === "leader") {
+            await completeLeaderLogin(status);
+            if (dialog.hidden) return;
+        }
+    } catch (error) {
+        status.textContent = getLeaderGoogleErrorMessage(error);
+    }
+
+    dialog.hidden = false;
+    document.querySelector("#leader-google-login-button").focus();
 }
 
 function getLeaderGoogleErrorMessage(error) {
@@ -660,6 +687,39 @@ function readStorage(key, fallback) {
         return JSON.parse(localStorage.getItem(key)) ?? fallback;
     } catch {
         return fallback;
+    }
+}
+
+function renderAccentColorOptions(color) {
+    const selected = ACCENT_COLORS.includes(color) ? color : "green";
+    document.documentElement.dataset.accent = selected;
+    document.querySelectorAll("#accent-color-options input[name='accentColor']").forEach((input) => {
+        input.checked = input.value === selected;
+        input.closest(".accent-choice").classList.toggle("is-selected", input.checked);
+    });
+    return selected;
+}
+
+function applyAccentColor() {
+    return renderAccentColorOptions(readStorage(STORAGE_KEYS.accentColor, "green"));
+}
+
+function saveAccentColor(event) {
+    const color = event.target.value;
+    const status = document.querySelector("#accent-color-status");
+    if (!ACCENT_COLORS.includes(color)) {
+        status.textContent = "Cette couleur n’est pas disponible.";
+        applyAccentColor();
+        return;
+    }
+
+    try {
+        writeStorage(STORAGE_KEYS.accentColor, color);
+        renderAccentColorOptions(color);
+        status.textContent = `${ACCENT_COLOR_NAMES[color]} enregistrée sur ce téléphone.`;
+    } catch (error) {
+        renderAccentColorOptions(readStorage(STORAGE_KEYS.accentColor, "green"));
+        status.textContent = `Impossible d’enregistrer la couleur : ${error.message}`;
     }
 }
 
@@ -1333,23 +1393,7 @@ function getPlayerWeekScore(playerId) {
 }
 
 function getPlayerStreak(playerId) {
-    const results = getQuizResults()
-        .filter((result) => result.playerId === playerId)
-        .map((result) => result.dayKey)
-        .sort()
-        .reverse();
-    if (!results.length) return 0;
-
-    let streak = 0;
-    const cursor = new Date();
-    const todayResult = results.includes(getDayKey(cursor));
-    if (!todayResult) cursor.setDate(cursor.getDate() - 1);
-
-    while (results.includes(getDayKey(cursor))) {
-        streak += 1;
-        cursor.setDate(cursor.getDate() - 1);
-    }
-    return streak;
+    return window.MJCQuizStats.calculateStreak(getQuizResults(), playerId);
 }
 
 function renderQuizPlayers() {
@@ -1387,11 +1431,13 @@ function renderQuizState() {
     start.hidden = Boolean(result);
 
     if (result) {
+        const feedback = window.MJCQuizFeedback.getFeedback(result, currentAccount || { name: "Utilisateur", id: playerId });
         document.querySelector("#quiz-result-title").textContent =
             result.correct >= 8 ? "Excellent travail !" : result.correct >= 5 ? "Bien joué !" : "Continue à apprendre !";
         document.querySelector("#quiz-result-score").textContent = `${result.score} points`;
-        document.querySelector("#quiz-result-message").textContent =
-            `${result.correct}/10 bonnes réponses. ${getEncouragement(result.correct, result.score)}`;
+        document.querySelector("#quiz-result-character").textContent =
+            `Ton personnage biblique : ${feedback.character.name} (${feedback.character.reference})`;
+        document.querySelector("#quiz-result-message").textContent = feedback.joke;
     }
 }
 
@@ -1498,21 +1544,32 @@ function finishQuiz() {
     renderQuizState();
 }
 
-function getEncouragement(correct, score) {
-    if (correct === 10) return "Ta connaissance brille comme une lampe : continue à faire rayonner la Parole.";
-    if (correct >= 6) return "Tu avances avec sagesse. Chaque réponse te rapproche encore davantage de la Bible.";
-    if (correct >= 1) return "Ne baisse pas les bras : la parole de Dieu grandit en toi jour après jour.";
-    return "Même les champions commencent par apprendre. Demain est une nouvelle chance !";
-}
-
 function getWeeklyReport() {
+    const weekKey = getWeekKey();
+    const usedMessages = new Set();
+    const usedCharacters = new Set();
     const ranked = getDashboardMembers()
-        .map((member) => ({
-            ...member,
-            name: member.profile?.name || "Membre",
-            score: getMemberWeekScore(member)
-        }))
-        .sort((a, b) => b.score - a.score);
+        .map((member) => {
+            const name = member.profile?.name || "Membre";
+            const results = (member.quizResults || [])
+                .filter((result) => result.weekKey === weekKey)
+                .sort((a, b) => b.score - a.score);
+            const bestResult = results[0] || null;
+            const feedback = window.MJCQuizFeedback.getFeedback(
+                bestResult,
+                { id: member.id, name },
+                usedMessages,
+                usedCharacters
+            );
+            return {
+                ...member,
+                name,
+                score: getMemberWeekScore(member),
+                bestResult,
+                feedback
+            };
+        })
+        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
     const winner = ranked[0];
     const lines = [
@@ -1521,21 +1578,15 @@ function getWeeklyReport() {
     ];
     ranked.forEach((player, index) => {
         lines.push(`${index + 1}. ${player.name} — ${player.score} pts`);
+        lines.push(`   Personnage : ${player.feedback.character.name} (${player.feedback.character.reference})`);
+        lines.push(`   😄 ${player.feedback.joke}`);
+        lines.push("");
     });
-    lines.push("");
     if (winner && winner.score > 0) {
-        const bestResult = [...(winner.quizResults || [])].sort((a, b) => b.correct - a.correct)[0];
-        const verse = bestResult?.answers.find((answer) => answer.correct)?.verse || "Psaumes 119:105";
+        const verse = winner.bestResult?.answers?.find((answer) => answer.correct)?.verse || "Psaumes 119:105";
         lines.push(`🌟 *Vainqueur : ${winner.name}*`);
         lines.push(`« Ta parole est une lampe à mes pieds et une lumière sur mon sentier. » — ${verse}`);
-        lines.push("Continue à guider le groupe avec cette sagesse !");
     }
-    ranked.slice(1).forEach((player, index) => {
-        const message = index % 2 === 0
-            ? "La prochaine victoire se prépare aujourd’hui. Continue, ton effort porte déjà du fruit !"
-            : "Tu n’es pas dernier, tu es juste en train de faire le suspense 😄. Demain, on remet ça !";
-        lines.push(`💛 ${player.name} : ${message}`);
-    });
     return lines.join("\n");
 }
 
@@ -1861,6 +1912,9 @@ document.querySelector("#profile-form").addEventListener("change", (event) => {
         document.documentElement.lang = event.target.value;
     }
 });
+document.querySelector("#accent-color-options").addEventListener("change", (event) => {
+    if (event.target.name === "accentColor") saveAccentColor(event);
+});
 document.querySelector("#profile-photo-input").addEventListener("change", (event) => {
     loadAvatarFile(event.target.files[0]);
 });
@@ -1960,11 +2014,7 @@ document.querySelector("#share-app-nav").addEventListener("click", () => {
     shareApplication();
 });
 document.querySelector("#share-app-profile").addEventListener("click", shareApplication);
-document.querySelector("#leader-access-button").addEventListener("click", () => {
-    closeNavigationMoreMenu();
-    document.querySelector("#leader-login-dialog").hidden = false;
-    document.querySelector("#leader-google-login-button").focus();
-});
+document.querySelector("#leader-access-button").addEventListener("click", openLeaderAccess);
 document.querySelector("#leader-login-cancel").addEventListener("click", () => {
     document.querySelector("#leader-login-dialog").hidden = true;
     document.querySelector("#leader-login-status").textContent = "";
@@ -2039,6 +2089,7 @@ installAppButton.addEventListener("click", async () => {
 async function initializeApp() {
     if (appInitialized) return;
     appInitialized = true;
+    applyAccentColor();
     let googleRedirectResult = null;
     if (window.mjcCloud?.configured) {
         try {

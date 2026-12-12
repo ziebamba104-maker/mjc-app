@@ -37,6 +37,21 @@ test("la connexion Google ouvre le tableau Leader immédiatement", () => {
     assert.match(app, /showView\("admin"\)/);
 });
 
+test("une session Leader sauvegardée ouvre directement l’espace sans afficher la connexion", () => {
+    const app = readSource("app.js");
+    const firebase = readSource("firebase-client.js");
+    const restore = app.slice(
+        app.indexOf("async function restoreLeaderSession"),
+        app.indexOf("async function getActiveLeaderSession")
+    );
+
+    assert.match(firebase, /refreshToken: user\.refreshToken/);
+    assert.match(firebase, /localStorage\.setItem\(leaderStorageKey, JSON\.stringify\(authData\)\)/);
+    assert.match(app, /async function openLeaderAccess\(\)[\s\S]*?leaderSession = await getActiveLeaderSession\(\);[\s\S]*?await completeLeaderLogin\(status\)/);
+    assert.match(app, /leader-access-button"\)\.addEventListener\("click", openLeaderAccess\)/);
+    assert.doesNotMatch(restore, /leader-login-dialog"\)\.hidden = false/);
+});
+
 test("le choix d’avatar attend le profil et conserve un avatar local non synchronisé", () => {
     const app = readSource("app.js");
 
