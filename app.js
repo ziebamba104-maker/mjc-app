@@ -1737,6 +1737,11 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+        const installHelpDialog = document.querySelector("#install-help-dialog");
+        if (!installHelpDialog.hidden) {
+            closeInstallInstructions();
+            return;
+        }
         closeNavigationMoreMenu();
         document.querySelector("#nav-more-button").focus();
     }
@@ -2042,6 +2047,9 @@ const installAppButton = document.querySelector("#install-app-button");
 let deferredInstallPrompt = null;
 const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroidDevice = /android/i.test(navigator.userAgent);
+const isSafariBrowser = /safari/i.test(navigator.userAgent) &&
+    !/(crios|fxios|edgios|opios)/i.test(navigator.userAgent);
 const isStandaloneApp = window.matchMedia("(display-mode: standalone)").matches ||
     navigator.standalone === true;
 
@@ -2061,18 +2069,84 @@ window.addEventListener("appinstalled", () => {
     installAppButton.hidden = true;
 });
 
+function showInstallInstructions() {
+    const dialog = document.querySelector("#install-help-dialog");
+    const title = document.querySelector("#install-help-title");
+    const message = document.querySelector("#install-help-message");
+    const list = document.querySelector("#install-help-steps");
+    let instructions;
+
+    if (isIosDevice) {
+        title.textContent = "Ajouter MJC à l’écran d’accueil";
+        message.textContent =
+            "Sur iPhone et iPad, iOS demande une confirmation manuelle : une page web ne peut pas lancer l’installation toute seule.";
+        instructions = [
+            isSafariBrowser
+                ? "Dans Safari, touche le bouton Partager (le carré avec la flèche vers le haut)."
+                : "Touche Partager dans ton navigateur; si l’option manque, ouvre cette page dans Safari.",
+            "Choisis « Sur l’écran d’accueil » dans le menu.",
+            "Touche « Ajouter » pour installer MJC."
+        ];
+    } else if (isAndroidDevice) {
+        title.textContent = "Installer MJC sur Android";
+        message.textContent =
+            "Si la fenêtre d’installation automatique n’apparaît pas, tu peux ajouter MJC depuis le menu du navigateur.";
+        instructions = [
+            "Ouvre le menu ⋮ de Chrome ou de ton navigateur.",
+            "Choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».",
+            "Confirme en touchant « Installer » ou « Ajouter »."
+        ];
+    } else {
+        title.textContent = "Installer MJC";
+        message.textContent =
+            "L’installation dépend des options proposées par ton navigateur. Ouvre son menu pour ajouter MJC à ton appareil.";
+        instructions = [
+            "Ouvre le menu du navigateur.",
+            "Choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».",
+            "Confirme l’installation."
+        ];
+    }
+
+    list.replaceChildren();
+    instructions.forEach((instruction) => {
+        const item = document.createElement("li");
+        item.textContent = instruction;
+        list.appendChild(item);
+    });
+    dialog.hidden = false;
+    document.querySelector("#install-help-close").focus();
+}
+
+function closeInstallInstructions() {
+    document.querySelector("#install-help-dialog").hidden = true;
+    installAppButton.focus();
+}
+
+document.querySelector("#install-help-close").addEventListener("click", closeInstallInstructions);
+
 installAppButton.addEventListener("click", async () => {
     if (deferredInstallPrompt) {
-        await deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice.outcome === "accepted") installAppButton.hidden = true;
+        const installPrompt = deferredInstallPrompt;
         deferredInstallPrompt = null;
+        installAppButton.disabled = true;
+        try {
+            await installPrompt.prompt();
+            const choice = await installPrompt.userChoice;
+            if (choice.outcome === "accepted") {
+                installAppButton.hidden = true;
+            } else {
+                showToast("Installation annulée. Tu peux réessayer quand tu veux.");
+            }
+        } catch (error) {
+            console.error("Impossible d’ouvrir l’installation native :", error);
+            showInstallInstructions();
+        } finally {
+            installAppButton.disabled = false;
+        }
         return;
     }
 
-    showToast(isIosDevice
-        ? "Dans Safari : Partager, puis « Sur l’écran d’accueil »."
-        : "Dans le menu du navigateur, choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+    showInstallInstructions();
 });
 
 async function initializeApp() {
