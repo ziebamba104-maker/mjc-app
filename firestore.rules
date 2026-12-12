@@ -11,6 +11,7 @@ service cloud.firestore {
         && (
           request.auth.token.email == "ziebamba104@gmail.com"
           || request.auth.token.email == "mouvementdesjeunesenchristmjc@gmail.com"
+          || request.auth.token.email == "gekoniasa@gmail.com"
         );
     }
 

@@ -27,11 +27,14 @@ test("l’accès Leader ne propose que la connexion Google", () => {
 test("la connexion Google ouvre le tableau Leader immédiatement", () => {
     const app = readSource("app.js");
     const firebase = readSource("firebase-client.js");
+    const rules = readSource("firestore.rules");
 
     assert.match(firebase, /signInWithPopup\(auth, provider\)/);
     assert.match(firebase, /saveLeaderAuth\(result\.user, email\)/);
     assert.match(firebase, /"ziebamba104@gmail\.com"/);
     assert.match(firebase, /"mouvementdesjeunesenchristmjc@gmail\.com"/);
+    assert.match(firebase, /"gekoniasa@gmail\.com"/);
+    assert.match(rules, /request\.auth\.token\.email == "gekoniasa@gmail\.com"/);
     assert.match(app, /result\?\.status === "signed-in"[\s\S]*?await completeLeaderLogin\(status\)/);
     assert.match(app, /result\?\.status === "unauthorized"[\s\S]*?Ce compte Google n’est pas autorisé/);
     assert.match(app, /showView\("admin"\)/);

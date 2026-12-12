@@ -6,7 +6,8 @@
     const configured = Boolean(config?.apiKey && config?.projectId);
     const leaderEmails = new Set([
         "ziebamba104@gmail.com",
-        "mouvementdesjeunesenchristmjc@gmail.com"
+        "mouvementdesjeunesenchristmjc@gmail.com",
+        "gekoniasa@gmail.com"
     ]);
     const authUrl = "https://identitytoolkit.googleapis.com/v1";
     const tokenUrl = "https://securetoken.googleapis.com/v1";
