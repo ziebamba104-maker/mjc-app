@@ -1,9 +1,10 @@
-const CACHE = "mjc-mobile-v11";
+const CACHE = "mjc-mobile-v12";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./daily-verse.js",
   "./quiz-feedback.js",
   "./quiz-stats.js",
   "./app-config.js",

@@ -8,6 +8,7 @@ const files = [
   "download.html",
   "styles.css",
   "app.js",
+  "daily-verse.js",
   "quiz-feedback.js",
   "quiz-stats.js",
   "app-config.js",

@@ -1155,30 +1155,19 @@ function renderFavorites() {
 }
 
 function getDailyVerse() {
-    const today = new Date();
-    const dayOfYear = Math.floor(
-        (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(today.getFullYear(), 0, 0)) / 86400000
-    );
-
+    const selection = window.MJCDailyVerse.selectDailyVerse();
     if (bibleData.length) {
-        const verseCount = bibleData.reduce((total, book) =>
-            total + book.chapters.reduce((chapterTotal, chapter) => chapterTotal + chapter.length, 0), 0
-        );
-        let index = dayOfYear % verseCount;
-
-        for (let bookIndex = 0; bookIndex < bibleData.length; bookIndex += 1) {
-            const book = bibleData[bookIndex];
-            for (let chapterIndex = 0; chapterIndex < book.chapters.length; chapterIndex += 1) {
-                const chapter = book.chapters[chapterIndex];
-                if (index < chapter.length) {
-                    return bibleVerseRecord(bookIndex, chapterIndex, index, chapter[index]);
-                }
-                index -= chapter.length;
-            }
+        const { book, chapter, verse } = selection.reference;
+        const bookIndex = bibleBookNames.indexOf(book);
+        const chapterIndex = chapter - 1;
+        const verseIndex = verse - 1;
+        const text = bibleData[bookIndex]?.chapters?.[chapterIndex]?.[verseIndex];
+        if (typeof text === "string" && text.trim()) {
+            return bibleVerseRecord(bookIndex, chapterIndex, verseIndex, text);
         }
     }
 
-    return dailyVerses[dayOfYear % dailyVerses.length];
+    return dailyVerses[selection.dayOfYear % dailyVerses.length];
 }
 
 function updateDailyFavorite() {
