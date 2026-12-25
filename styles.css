@@ -420,8 +420,13 @@ main {
     text-align: center;
 }
 .verse-daily > .eyebrow {
+    width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
     margin: 0;
     color: var(--gold-soft);
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 .verse-daily blockquote {
     margin: 8px 0 6px;
