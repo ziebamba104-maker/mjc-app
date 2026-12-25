@@ -1,4 +1,4 @@
-const CACHE = "mjc-mobile-v17";
+const CACHE = "mjc-mobile-v19";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,8 @@ const ASSETS = [
   "./app-config.js",
   "./firebase-client.js",
   "./bible-fr.json",
+  "./christmas-tree-gospel.jpg",
+  "./christmas-tree-stars.jpg",
   "./manifest.webmanifest",
   "./mjc-logo-new.png",
   "./pwa-icon-180.png",

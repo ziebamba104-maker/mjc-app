@@ -14,6 +14,8 @@ const files = [
   "app-config.js",
   "firebase-client.js",
   "bible-fr.json",
+  "christmas-tree-gospel.jpg",
+  "christmas-tree-stars.jpg",
   "mjc-logo-new.png",
   "pwa-icon-180.png",
   "pwa-icon-192.png",

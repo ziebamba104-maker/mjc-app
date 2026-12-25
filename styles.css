@@ -306,9 +306,10 @@ main {
     border-radius: 22px;
     color: var(--white);
     background:
-        radial-gradient(circle at 85% 15%, rgba(224, 174, 72, 0.24), transparent 32%),
-        linear-gradient(135deg, var(--night), #12392d);
+        linear-gradient(180deg, rgba(5, 12, 18, 0.58), rgba(5, 12, 18, 0.22) 55%, rgba(5, 12, 18, 0.72)),
+        url("./christmas-tree-stars.jpg") center 58% / cover no-repeat;
 }
+.hero-panel .eyebrow { color: var(--gold-soft); }
 .hero-panel h2 {
     margin: 0 0 14px;
     font-family: Georgia, serif;
@@ -397,20 +398,54 @@ main {
 }
 .next-alarm strong, .next-alarm span { display: block; }
 .next-alarm span { color: var(--muted); font-size: 0.82rem; }
-.verse-daily { color: var(--white); background: var(--night-soft); }
-.verse-daily blockquote {
-    margin: 28px 0 14px;
-    font-family: Georgia, serif;
-    font-size: 1.55rem;
-    line-height: 1.45;
+.verse-daily {
+    display: flex;
+    aspect-ratio: 642 / 429;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 0;
+    padding: 14px;
+    color: var(--white);
+    background:
+        linear-gradient(90deg, rgba(4, 18, 13, 0.12) 0%, rgba(4, 18, 13, 0.28) 38%, rgba(4, 18, 13, 0.78) 100%),
+        url("./christmas-tree-gospel.jpg") center / 100% 100% no-repeat,
+        var(--night-soft);
 }
-.verse-daily > p:not(.eyebrow) { color: var(--gold-soft); }
-.verse-daily > div { display: flex; gap: 15px; margin-top: 24px; }
+.verse-daily > .eyebrow,
+.verse-daily blockquote,
+.verse-daily > p:not(.eyebrow),
+.verse-daily > div {
+    width: 55%;
+    text-align: center;
+}
+.verse-daily > .eyebrow {
+    margin: 0;
+    color: var(--gold-soft);
+}
+.verse-daily blockquote {
+    margin: 8px 0 6px;
+    font-family: Georgia, serif;
+    font-size: 0.94rem;
+    line-height: 1.25;
+}
+.verse-daily > p:not(.eyebrow) {
+    margin: 0;
+    color: var(--gold-soft);
+}
+.verse-daily > div {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 10px;
+}
 .verse-daily button {
     padding: 0;
     border: 0;
     color: #d7e6df;
     background: transparent;
+    font-size: 0.74rem;
+    white-space: nowrap;
 }
 .verse-daily button[aria-pressed="true"] { color: var(--gold); }
 
