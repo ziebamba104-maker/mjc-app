@@ -13,6 +13,7 @@ const files = [
   "quiz-stats.js",
   "welcome-intro.js",
   "ai-assistant.js",
+  "ai-assistant-runtime.mjs",
   "ai-assistant-worker.js",
   "app-config.js",
   "firebase-client.js",

@@ -1,4 +1,4 @@
-const CACHE = "mjc-mobile-v28";
+const CACHE = "mjc-mobile-v29";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./quiz-stats.js",
   "./welcome-intro.js?v=1",
   "./ai-assistant.js",
+  "./ai-assistant-runtime.mjs",
   "./ai-assistant-worker.js",
   "./app-config.js",
   "./firebase-client.js",

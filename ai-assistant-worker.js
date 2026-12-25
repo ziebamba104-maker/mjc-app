@@ -1,7 +1,6 @@
 import { env, pipeline, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+import { selectAssistantRuntime } from "./ai-assistant-runtime.mjs";
 
-const MODEL_ID = "onnx-community/Qwen3-0.6B-DQ-ONNX";
-const MODEL_REVISION = "5be3319ebc6661c3324182fab915a95d6b40c183";
 env.useBrowserCache = true;
 env.allowRemoteModels = true;
 env.allowLocalModels = false;
@@ -17,17 +16,22 @@ function postStatus(message, type = "status") {
 async function getGenerator() {
     if (!generatorPromise) {
         generatorPromise = (async () => {
-            if (!self.navigator.gpu) {
-                throw new Error("Ce modèle nécessite un navigateur récent compatible WebGPU.");
+            let webGpuAvailable = false;
+            if (self.navigator.gpu) {
+                try {
+                    const adapter = await self.navigator.gpu.requestAdapter();
+                    webGpuAvailable = Boolean(adapter);
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    postStatus(`WebGPU indisponible (${message}); passage au moteur WebAssembly.`);
+                }
             }
-            const adapter = await self.navigator.gpu.requestAdapter();
-            if (!adapter) {
-                throw new Error("Aucun appareil compatible WebGPU n’a été détecté.");
-            }
-            return pipeline("text-generation", MODEL_ID, {
-                revision: MODEL_REVISION,
-                dtype: "q4f16",
-                device: "webgpu",
+            const runtime = selectAssistantRuntime(webGpuAvailable);
+            postStatus(`Préparation du moteur local ${runtime.name}…`);
+            return pipeline("text-generation", runtime.modelId, {
+                revision: runtime.revision,
+                dtype: runtime.dtype,
+                device: runtime.device,
                 progress_callback: (progress) => {
                     if (progress.status === "progress" && Number.isFinite(progress.progress)) {
                         const progressPercent = progress.progress <= 1

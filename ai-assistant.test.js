@@ -73,3 +73,15 @@ test("affiche progressivement le texte sans exposer les balises de réflexion", 
 
     assert.equal(output, "Réponse utile.");
 });
+
+test("choisit un modèle WebAssembly compatible quand WebGPU est absent", async () => {
+    const { selectAssistantRuntime } = await import("./ai-assistant-runtime.mjs");
+    const runtime = selectAssistantRuntime(false);
+    const webGpuRuntime = selectAssistantRuntime(true);
+
+    assert.equal(runtime.device, "wasm");
+    assert.equal(runtime.dtype, "q4");
+    assert.equal(runtime.modelId, "onnx-community/Qwen3-0.6B-ONNX-OPT");
+    assert.equal(webGpuRuntime.device, "webgpu");
+    assert.equal(webGpuRuntime.dtype, "q4f16");
+});
