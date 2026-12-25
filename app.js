@@ -96,6 +96,9 @@ const bibleBookNames = [
 ];
 
 let bibleData = [];
+let resolveBibleDataReady;
+const bibleDataReady = new Promise((resolve) => { resolveBibleDataReady = resolve; });
+let bibleDataPromise = null;
 let currentBibleBook = 0;
 let currentBibleChapter = 0;
 let visibleBibleRecords = [];
@@ -197,6 +200,9 @@ async function ensureProfileAccount() {
     await window.mjcDesktop.saveProfileAccount(account);
     currentAccount = account;
     syncCurrentMember();
+    window.dispatchEvent(new CustomEvent("mjc-assistant-profile", {
+        detail: { name: currentAccount.name }
+    }));
 }
 
 function saveGlobalAlerts(alerts) {
@@ -1119,23 +1125,38 @@ function populateBibleControls() {
     ).join("");
 }
 
-async function loadBible() {
-    try {
-        const response = await fetch("bible-fr.json");
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        bibleData = await response.json();
-        if (bibleData.length !== bibleBookNames.length) {
-            throw new Error("La Bible chargée ne contient pas les 66 livres.");
-        }
-        populateBibleControls();
-        renderBibleChapter();
-        renderFavorites();
-        renderDailyVerse();
-    } catch (error) {
-        console.error("Impossible de charger la Bible :", error);
-        document.querySelector("#bible-status").textContent =
-            "La Bible n’a pas pu être chargée. Relancez l’application.";
+function loadBibleData() {
+    if (!bibleDataPromise) {
+        bibleDataPromise = fetch("bible-fr.json")
+            .then((response) => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .then((books) => {
+                if (!Array.isArray(books) || books.length !== bibleBookNames.length) {
+                    throw new Error("La Bible chargée ne contient pas les 66 livres.");
+                }
+                bibleData = books;
+                return books;
+            })
+            .catch((error) => {
+                console.error("Impossible de charger la Bible :", error);
+                document.querySelector("#bible-status").textContent =
+                    "La Bible n’a pas pu être chargée. Relancez l’application.";
+                return [];
+            })
+            .finally(() => resolveBibleDataReady());
     }
+    return bibleDataPromise;
+}
+
+async function loadBible() {
+    const books = await loadBibleData();
+    if (!books.length) return;
+    populateBibleControls();
+    renderBibleChapter();
+    renderFavorites();
+    renderDailyVerse();
 }
 
 function renderFavorites() {
@@ -1616,6 +1637,16 @@ function showView(viewName) {
     document.querySelectorAll(".view").forEach((view) => {
         view.classList.toggle("active", view.id === `view-${viewName}`);
     });
+    const assistantMode = viewName === "assistant";
+    document.querySelector("#app-shell").classList.toggle("assistant-mode", assistantMode);
+    document.body.classList.toggle("assistant-mode", assistantMode);
+    if (assistantMode) {
+        window.dispatchEvent(new CustomEvent("mjc-assistant-open", {
+            detail: { name: currentAccount?.name }
+        }));
+    }
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = assistantMode ? "#000000" : "#071a16";
     document.querySelectorAll("#primary-navigation [data-view-link]").forEach((link) => {
         link.classList.toggle("active", link.dataset.viewLink === viewName);
         if (link.dataset.viewLink === viewName) link.setAttribute("aria-current", "page");
@@ -1626,12 +1657,13 @@ function showView(viewName) {
     });
     document.querySelector("#nav-more-button").classList.toggle(
         "active",
-        ["prieres", "favoris", "temoignages", "profile"].includes(viewName)
+        ["assistant", "prieres", "favoris", "temoignages", "profile"].includes(viewName)
     );
     const titles = {
         accueil: "Bonjour",
         alarmes: "Alertes de prière",
         versets: "Versets bibliques",
+        assistant: "Assistant IA biblique",
         quiz: "Quiz biblique",
         prieres: "Mes prières",
         favoris: "Mes favoris",
@@ -2577,4 +2609,5 @@ async function initializeApp() {
     }
 }
 
+void loadBibleData();
 appInitialization = initializeApp();

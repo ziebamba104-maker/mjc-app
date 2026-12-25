@@ -89,7 +89,7 @@ function checkWeeklyPublish() {
         new Notification({
             title: "Classement prêt",
             body: "WhatsApp est ouvert. Appuyez sur Envoyer pour le recevoir.",
-            icon: path.join(__dirname, "mjc-logo-new.png")
+            icon: path.join(__dirname, "pwa-icon-512.png")
         }).show();
     }
 }
@@ -111,7 +111,7 @@ function showMainWindow() {
 }
 
 function createTray() {
-    const icon = nativeImage.createFromPath(path.join(__dirname, "mjc-logo-new.png"));
+    const icon = nativeImage.createFromPath(path.join(__dirname, "pwa-icon-512.png"));
     tray = new Tray(icon);
     tray.setToolTip("MJC — Rappels de prière");
     tray.setContextMenu(Menu.buildFromTemplate([
@@ -129,7 +129,7 @@ function createWindow() {
         minWidth: 360,
         minHeight: 640,
         title: "MJC",
-        icon: path.join(__dirname, "mjc-logo-new.png"),
+        icon: path.join(__dirname, "pwa-icon-512.png"),
         autoHideMenuBar: true,
         backgroundColor: "#071a16",
         webPreferences: {
@@ -155,7 +155,7 @@ function fireAlarm(alarm) {
     const notification = new Notification({
         title: "Temps de prière",
         body: alarm.title,
-        icon: path.join(__dirname, "mjc-logo-new.png"),
+        icon: path.join(__dirname, "pwa-icon-512.png"),
         timeoutType: "never"
     });
     notification.on("click", showMainWindow);

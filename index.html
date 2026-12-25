@@ -15,6 +15,16 @@
     <script src="app-config.js"></script>
 </head>
 <body>
+    <div id="welcome-intro" class="welcome-intro" role="status" aria-live="polite">
+        <div class="welcome-intro-content">
+            <div class="welcome-intro-icon-stage">
+                <img class="welcome-intro-icon" src="pwa-icon-512.png" alt="">
+                <img class="welcome-snowball" src="snowball-photo.jpg" alt="" aria-hidden="true" draggable="false">
+            </div>
+            <p class="welcome-intro-kicker">Joyeux Noël</p>
+            <h1>Bienvenue sur MJC&nbsp;!</h1>
+        </div>
+    </div>
     <div id="app-shell" class="app-shell">
         <aside class="sidebar">
             <nav id="primary-navigation" aria-label="Navigation principale">
@@ -43,6 +53,9 @@
             </nav>
 
             <div id="nav-more-menu" class="nav-more-menu" role="menu" aria-label="Autres sections" hidden>
+                <button class="nav-more-option" type="button" role="menuitem" data-view-link="assistant">
+                    <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Zm4 4h8m-8 3h5"/></svg></span>Assistant IA
+                </button>
                 <button class="nav-more-option" type="button" role="menuitem" data-view-link="prieres">
                     <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-8-4.7-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6.3-8 11-8 11Z"/></svg></span>Mes prières
                 </button>
@@ -110,7 +123,6 @@
                     </section>
 
                     <section class="panel verse-daily">
-                        <p class="eyebrow">Verset du jour</p>
                         <blockquote id="daily-verse"></blockquote>
                         <p id="daily-reference"></p>
                         <div>
@@ -249,6 +261,38 @@
                 <div id="verse-list" class="bible-verses"></div>
             </section>
 
+            <section class="view" id="view-assistant">
+                <header class="assistant-header">
+                    <div class="assistant-header-main">
+                        <h1 class="assistant-brand">My IA</h1>
+                        <button id="assistant-reset" class="assistant-reset" type="button">Nouvelle discussion</button>
+                    </div>
+                    <div class="assistant-options">
+                        <button id="assistant-options-button" class="assistant-options-button" type="button" aria-label="Plus d’options" aria-haspopup="menu" aria-expanded="false" aria-controls="assistant-options-menu">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+                        </button>
+                        <div id="assistant-options-menu" class="assistant-options-menu" role="menu" aria-label="Options de l’assistant" hidden>
+                            <button type="button" role="menuitem" data-view-link="accueil">Retour à MJC</button>
+                        </div>
+                    </div>
+                </header>
+                <section class="panel assistant-chat-panel" aria-label="Conversation avec l’assistant biblique">
+                    <div id="assistant-conversation" class="assistant-conversation" role="log" aria-live="polite" aria-relevant="additions">
+                        <p id="assistant-welcome" class="assistant-welcome"></p>
+                    </div>
+                    <p id="assistant-status" class="assistant-status" role="status" aria-live="polite"></p>
+                    <form id="assistant-form" class="assistant-form">
+                        <label class="assistant-visually-hidden" for="assistant-question">Message</label>
+                        <div class="assistant-composer-field">
+                            <input id="assistant-question" name="question" type="text" maxlength="500" placeholder="Message" autocomplete="off" required>
+                        </div>
+                        <button id="assistant-send" class="assistant-send" type="submit" aria-label="Envoyer le message">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+                        </button>
+                    </form>
+                </section>
+            </section>
+
             <section class="view" id="view-prieres">
                 <div class="section-heading">
                     <div><p class="eyebrow">Mon carnet spirituel</p><h2>Mes prières</h2></div>
@@ -288,7 +332,7 @@
                         <textarea id="testimonial-content" name="content" rows="7" minlength="20" maxlength="1200" required></textarea>
                         <label class="testimonial-consent">
                             <input name="publicConsent" type="checkbox" required>
-                            <span>J’accepte que mon témoignage et mon nom d’utilisateur soient visibles par les membres s’il est approuvé par un Leader.</span>
+9                            <span>J’accepte que mon témoignage et mon nom d’utilisateur soient visibles par les membres s’il est approuvé par un Leader.</span>
                         </label>
                         <button class="button button-primary" type="submit">Envoyer pour validation</button>
                         <p id="testimonial-form-status" class="form-status" role="status"></p>
@@ -613,7 +657,9 @@
     <script src="daily-verse.js"></script>
     <script src="quiz-feedback.js"></script>
     <script src="quiz-stats.js"></script>
+    <script src="welcome-intro.js?v=1"></script>
     <script src="app.js"></script>
+    <script src="ai-assistant.js"></script>
     <script>
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", () => {
