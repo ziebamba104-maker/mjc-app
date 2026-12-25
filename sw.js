@@ -1,4 +1,4 @@
-const CACHE = "mjc-mobile-v29";
+const CACHE = "mjc-mobile-v30";
 const ASSETS = [
   "./",
   "./index.html",

@@ -17,3 +17,28 @@ export function selectAssistantRuntime(webGpuAvailable) {
         name: "WebAssembly"
     };
 }
+
+export async function loadAssistantPipeline(createPipeline, webGpuAvailable, onFallback) {
+    const runtime = selectAssistantRuntime(webGpuAvailable);
+    try {
+        return await createPipeline(runtime);
+    } catch (primaryError) {
+        if (runtime.device !== "webgpu") throw primaryError;
+
+        const fallbackRuntime = selectAssistantRuntime(false);
+        onFallback?.(runtime, fallbackRuntime, primaryError);
+        try {
+            return await createPipeline(fallbackRuntime);
+        } catch (fallbackError) {
+            const primaryMessage = primaryError instanceof Error
+                ? primaryError.message
+                : String(primaryError);
+            const fallbackMessage = fallbackError instanceof Error
+                ? fallbackError.message
+                : String(fallbackError);
+            throw new Error(
+                `Échec de WebGPU : ${primaryMessage}. Échec de WebAssembly : ${fallbackMessage}.`
+            );
+        }
+    }
+}

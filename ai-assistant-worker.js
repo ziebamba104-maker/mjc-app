@@ -1,5 +1,5 @@
 import { env, pipeline, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
-import { selectAssistantRuntime } from "./ai-assistant-runtime.mjs";
+import { loadAssistantPipeline, selectAssistantRuntime } from "./ai-assistant-runtime.mjs";
 
 env.useBrowserCache = true;
 env.allowRemoteModels = true;
@@ -28,21 +28,28 @@ async function getGenerator() {
             }
             const runtime = selectAssistantRuntime(webGpuAvailable);
             postStatus(`Préparation du moteur local ${runtime.name}…`);
-            return pipeline("text-generation", runtime.modelId, {
-                revision: runtime.revision,
-                dtype: runtime.dtype,
-                device: runtime.device,
-                progress_callback: (progress) => {
-                    if (progress.status === "progress" && Number.isFinite(progress.progress)) {
-                        const progressPercent = progress.progress <= 1
-                            ? progress.progress * 100
-                            : progress.progress;
-                        const percent = Math.max(0, Math.min(100, Math.round(progressPercent)));
-                        postStatus(`Téléchargement du modèle local : ${percent} %`, "progress");
-                    } else if (progress.status === "initiate") {
-                        postStatus("Téléchargement des fichiers du modèle…");
+            return loadAssistantPipeline((selectedRuntime) => {
+                return pipeline("text-generation", selectedRuntime.modelId, {
+                    revision: selectedRuntime.revision,
+                    dtype: selectedRuntime.dtype,
+                    device: selectedRuntime.device,
+                    progress_callback: (progress) => {
+                        if (progress.status === "progress" && Number.isFinite(progress.progress)) {
+                            const progressPercent = progress.progress <= 1
+                                ? progress.progress * 100
+                                : progress.progress;
+                            const percent = Math.max(0, Math.min(100, Math.round(progressPercent)));
+                            postStatus(`Téléchargement du modèle local : ${percent} %`, "progress");
+                        } else if (progress.status === "initiate") {
+                            postStatus("Téléchargement des fichiers du modèle…");
+                        }
                     }
-                }
+                });
+            }, webGpuAvailable, (failedRuntime, fallbackRuntime, error) => {
+                const message = error instanceof Error ? error.message : String(error);
+                postStatus(
+                    `${failedRuntime.name} n’a pas pu démarrer (${message}); passage au moteur ${fallbackRuntime.name}.`
+                );
             });
         })().catch((error) => {
             generatorPromise = null;

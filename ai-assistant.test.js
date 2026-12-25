@@ -75,7 +75,7 @@ test("affiche progressivement le texte sans exposer les balises de réflexion", 
 });
 
 test("choisit un modèle WebAssembly compatible quand WebGPU est absent", async () => {
-    const { selectAssistantRuntime } = await import("./ai-assistant-runtime.mjs");
+    const { loadAssistantPipeline, selectAssistantRuntime } = await import("./ai-assistant-runtime.mjs");
     const runtime = selectAssistantRuntime(false);
     const webGpuRuntime = selectAssistantRuntime(true);
 
@@ -84,4 +84,28 @@ test("choisit un modèle WebAssembly compatible quand WebGPU est absent", async 
     assert.equal(runtime.modelId, "onnx-community/Qwen3-0.6B-ONNX-OPT");
     assert.equal(webGpuRuntime.device, "webgpu");
     assert.equal(webGpuRuntime.dtype, "q4f16");
+
+    const attempts = [];
+    const fallbackMessages = [];
+    const result = await loadAssistantPipeline(async (selectedRuntime) => {
+        attempts.push(selectedRuntime.device);
+        if (selectedRuntime.device === "webgpu") throw new Error("GPU non pris en charge");
+        return "moteur prêt";
+    }, true, (failedRuntime, fallbackRuntime, error) => {
+        fallbackMessages.push(`${failedRuntime.name} vers ${fallbackRuntime.name}: ${error.message}`);
+    });
+
+    assert.deepEqual(attempts, ["webgpu", "wasm"]);
+    assert.equal(result, "moteur prêt");
+    assert.deepEqual(fallbackMessages, ["WebGPU vers WebAssembly: GPU non pris en charge"]);
+});
+
+test("affiche les erreurs des deux moteurs si le secours échoue", async () => {
+    const { loadAssistantPipeline } = await import("./ai-assistant-runtime.mjs");
+    await assert.rejects(
+        loadAssistantPipeline(async (runtime) => {
+            throw new Error(`${runtime.name} indisponible`);
+        }, true),
+        /Échec de WebGPU : WebGPU indisponible\. Échec de WebAssembly : WebAssembly indisponible\./
+    );
 });
